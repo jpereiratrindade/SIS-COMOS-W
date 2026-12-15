@@ -104,5 +104,5 @@ mkdir -p /run/comos-w/user
 chown 1000:1000 /run/comos-w/user
 chmod 0700 /run/comos-w/user
 
-su -s /bin/sh -c '/usr/bin/comos-w-session' comosw
+/usr/sbin/comos-seat-loop
 

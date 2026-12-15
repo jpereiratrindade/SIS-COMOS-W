@@ -3,6 +3,8 @@
 #include "pty_terminal.h"
 
 #include <QHBoxLayout>
+#include <QKeyEvent>
+#include <QFontDatabase>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
@@ -65,6 +67,9 @@ PtyTerminalWidget::PtyTerminalWidget(QWidget *parent) : QWidget(parent) {
 
     display = new QPlainTextEdit;
     display->setReadOnly(true);
+    display->setFocusPolicy(Qt::StrongFocus);
+    display->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+    display->installEventFilter(this);
     display->setMaximumBlockCount(4000);
     display->setStyleSheet("background:#162b2b;color:#f5f3e6");
     root->addWidget(display, 1);
@@ -103,6 +108,56 @@ PtyTerminalWidget::PtyTerminalWidget(QWidget *parent) : QWidget(parent) {
 
 PtyTerminalWidget::~PtyTerminalWidget() {
     stopShell();
+}
+
+void PtyTerminalWidget::focusTerminal() { display->setFocus(); }
+
+void PtyTerminalWidget::updateWindowSize() {
+    if (masterFd < 0) return;
+    struct winsize ws {};
+    ws.ws_col = static_cast<unsigned short>(qBound(1, display->viewport()->width() / qMax(1, display->fontMetrics().horizontalAdvance('M')), 1000));
+    ws.ws_row = static_cast<unsigned short>(qBound(1, display->viewport()->height() / qMax(1, display->fontMetrics().height()), 1000));
+    ioctl(masterFd, TIOCSWINSZ, &ws);
+}
+
+bool PtyTerminalWidget::eventFilter(QObject *object, QEvent *event) {
+    if (object != display) return QWidget::eventFilter(object, event);
+    if (event->type() == QEvent::Resize) {
+        updateWindowSize();
+        return false;
+    }
+    if (event->type() == QEvent::ShortcutOverride) {
+        event->accept();
+        return true;
+    }
+    if (event->type() != QEvent::KeyPress) return QWidget::eventFilter(object, event);
+    auto *key = static_cast<QKeyEvent *>(event);
+    const auto mods = key->modifiers();
+    if ((mods & Qt::ControlModifier) && (mods & Qt::ShiftModifier) && key->key() == Qt::Key_C) {
+        display->copy();
+        return true;
+    }
+    QByteArray data;
+    switch (key->key()) {
+    case Qt::Key_Return: case Qt::Key_Enter: data = "\r"; break;
+    case Qt::Key_Backspace: data = QByteArray(1, char(127)); break;
+    case Qt::Key_Tab: data = "\t"; break;
+    case Qt::Key_Up: data = "\x1b[A"; break;
+    case Qt::Key_Down: data = "\x1b[B"; break;
+    case Qt::Key_Right: data = "\x1b[C"; break;
+    case Qt::Key_Left: data = "\x1b[D"; break;
+    case Qt::Key_Home: data = "\x1b[H"; break;
+    case Qt::Key_End: data = "\x1b[F"; break;
+    case Qt::Key_Delete: data = "\x1b[3~"; break;
+    case Qt::Key_Escape: data = "\x1b"; break;
+    default:
+        if ((mods & Qt::ControlModifier) && !(mods & Qt::AltModifier) && key->key() >= Qt::Key_A && key->key() <= Qt::Key_Z)
+            data = QByteArray(1, char(key->key() - Qt::Key_A + 1));
+        else data = key->text().toUtf8();
+    }
+    if (data.isEmpty()) return QWidget::eventFilter(object, event);
+    if (!sendBytes(data.constData(), data.size())) statusLabel->setText("PTY input unavailable; restart shell if needed");
+    return true;
 }
 
 void PtyTerminalWidget::updateStatusLabel() {
@@ -194,6 +249,9 @@ bool PtyTerminalWidget::startShell(const QString &cwd) {
 
     masterFd = mfd;
     childPid = pid;
+    decoder.resetState();
+    ansiState = 0;
+    updateWindowSize();
     notifier = new QSocketNotifier(masterFd, QSocketNotifier::Read, this);
     connect(notifier, &QSocketNotifier::activated, this, [this] { onReadyRead(); });
     pollTimer->start();
@@ -255,7 +313,8 @@ bool PtyTerminalWidget::sendInput(const QString &line) {
 void PtyTerminalWidget::onReadyRead() {
     if (masterFd < 0) return;
     char buf[4096];
-    for (;;) {
+    // Limit per-event work so continuous output cannot starve mouse/keyboard events.
+    for (int batch = 0; batch < 8; ++batch) {
         const ssize_t n = ::read(masterFd, buf, sizeof(buf));
         if (n > 0) {
             appendSanitized(QByteArray(buf, static_cast<int>(n)));
@@ -294,7 +353,17 @@ void PtyTerminalWidget::checkChild() {
 }
 
 void PtyTerminalWidget::appendSanitized(const QByteArray &bytes) {
-    const QString clean = stripAnsi(bytes);
+    QByteArray plain;
+    for (unsigned char c : bytes) {
+        // Transcript mode: consume CSI/OSC across reads, do not pretend to emulate a VT.
+        if (ansiState == 1) { ansiState = c == '[' ? 2 : c == ']' ? 3 : 0; continue; }
+        if (ansiState == 2) { if (c >= 0x40 && c <= 0x7e) ansiState = 0; continue; }
+        if (ansiState == 3) { if (c == 7) ansiState = 0; else if (c == 27) ansiState = 4; continue; }
+        if (ansiState == 4) { ansiState = c == '\\' ? 0 : 3; continue; }
+        if (c == 27) { ansiState = 1; continue; }
+        if (c == '\n' || c == '\t' || (c >= 0x20 && c != 0x7f)) plain.append(char(c));
+    }
+    const QString clean = decoder(plain);
     if (clean.isEmpty()) return;
     auto cursor = display->textCursor();
     cursor.movePosition(QTextCursor::End);

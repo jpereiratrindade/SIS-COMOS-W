@@ -4,6 +4,11 @@ set -eu
 TARGET=$1
 mkdir -p "$TARGET/data" "$TARGET/dev/shm" "$TARGET/run" "$TARGET/var/lib"
 "$BR2_EXTERNAL_COMOS_W_PATH/board/comos-common/install-foundation.sh" "$TARGET" "comos-w-qemu"
+# Local seat lifecycle is workstation-only, not a general server UID policy.
+for name in comos-seat-cleanup comos-seat-loop; do
+    install -m 0755 "$BR2_EXTERNAL_COMOS_W_PATH/board/comos-common/rootfs/usr/sbin/$name" "$TARGET/usr/sbin/$name"
+done
+install -m 0755 "$BR2_EXTERNAL_COMOS_W_PATH/board/comos-common/rootfs/etc/init.d/S90comos-seat" "$TARGET/etc/init.d/S90comos-seat"
 # Buildroot may create the home directory in the immutable root; the actual home
 # will be under the mounted, validated data filesystem.
 [ -x "$TARGET/usr/bin/comos-w-ui" ]
@@ -22,4 +27,7 @@ grep -q '^# BR2_TARGET_GENERIC_REMOUNT_ROOTFS_RW is not set$' "$BR2_CONFIG"
 # BusyBox starts once on the virtual graphical VT; ttyS0 stays available.
 if ! grep -q '^tty1::once:/usr/sbin/comos-w-start$' "$TARGET/etc/inittab"; then
     printf '\ntty1::once:/usr/sbin/comos-w-start\n' >> "$TARGET/etc/inittab"
+fi
+if ! grep -q '^tty2::respawn:/sbin/getty -L tty2 0 vt100$' "$TARGET/etc/inittab"; then
+    printf 'tty2::respawn:/sbin/getty -L tty2 0 vt100\n' >> "$TARGET/etc/inittab"
 fi

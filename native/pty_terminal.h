@@ -2,6 +2,7 @@
 #pragma once
 
 #include <QPlainTextEdit>
+#include <QStringDecoder>
 #include <QSocketNotifier>
 #include <QTimer>
 #include <QWidget>
@@ -22,8 +23,15 @@ public:
     bool sendBytes(const char *data, qsizetype len);
     QString outputText() const;
     bool isRunning() const;
+    void focusTerminal();
+
+protected:
+    bool eventFilter(QObject *object, QEvent *event) override;
 
 private:
+    void updateWindowSize();
+    QStringDecoder decoder{QStringDecoder::Utf8};
+    int ansiState = 0;
     void onReadyRead();
     void checkChild();
     void appendSanitized(const QByteArray &bytes);

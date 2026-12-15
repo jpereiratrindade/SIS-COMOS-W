@@ -111,6 +111,8 @@ class Bridge:
             return self.runner.stop(request['run_id'])
         if op == 'run_list' and set(request) == {'op'}:
             return self.runner.list_runs()
+        if op == 'run_stop_all' and set(request) == {'op'}:
+            return self.runner.stop_all()
         if op == 'session_load' and set(request) == {'op'}:
             return self.session_store.load()
         if op == 'session_save' and set(request) == {'op', 'session'}:

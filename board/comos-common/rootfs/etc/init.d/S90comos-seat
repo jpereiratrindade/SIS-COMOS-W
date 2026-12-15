@@ -1,0 +1,13 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+# rcK stops in reverse order: terminate seat before S35comos-data.
+case "${1:-}" in
+start) exit 0 ;;
+stop)
+    [ -d /run/comos-w ] || exit 0
+    touch /run/comos-w/stopping || exit 1
+    /usr/sbin/comos-seat-cleanup || { echo 'COMOS-W: seat cleanup incomplete' >&2; exit 1; }
+    sync
+    ;;
+*) exit 2 ;;
+esac

@@ -20,6 +20,8 @@
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMessageBox>
+#include <QMenuBar>
+#include <QMenu>
 #include <QPlainTextEdit>
 #include <QProcess>
 #include <QPushButton>
@@ -266,7 +268,7 @@ class Seat final : public QWidget {
         }
     }
 
-    void saveSession() {
+    bool saveSession() {
         try {
             QJsonArray rec;
             for (const auto &c : recentCommands) rec.append(c);
@@ -277,7 +279,10 @@ class Seat final : public QWidget {
                 {"recent_commands", rec},
             };
             backend.call({{"op", "session_save"}, {"session", sess}});
-        } catch (const std::exception &) {
+            return true;
+        } catch (const std::exception &e) {
+            error(e);
+            return false;
         }
     }
 
@@ -444,16 +449,80 @@ class Seat final : public QWidget {
         }
     }
 
+    bool saveWork() {
+        if (fileDirty && !saveCurrentFile()) return false;
+        if (notesLoaded && notes() != savedNotes && !saveNotes()) return false;
+        return saveSession();
+    }
+
+    bool prepareExit() {
+        if (!smoke && (fileDirty || (notesLoaded && notes() != savedNotes))) {
+            const auto choice = QMessageBox::warning(this, "Unsaved work",
+                "Save changes before ending the session?",
+                QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel,
+                QMessageBox::Save);
+            if (choice == QMessageBox::Cancel) return false;
+            if (choice == QMessageBox::Save && !saveWork()) return false;
+        }
+        if (!saveSession()) return false;
+        try {
+            runPollTimer->stop();
+            backend.call({{"op", "run_stop_all"}});
+        } catch (const std::exception &e) {
+            error(e);
+            return false;
+        }
+        pty->stopShell();
+        return true;
+    }
+
+    void lifecycle(int code, const QString &label) {
+        if (QMessageBox::question(this, label,
+                label + "? All running development tasks will be stopped.",
+                QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes) return;
+        if (prepareExit()) QCoreApplication::exit(code);
+    }
+
+    void installMenus(QVBoxLayout *layout) {
+        auto *bar = new QMenuBar(this);
+        bar->setNativeMenuBar(false);
+        layout->setMenuBar(bar);
+        auto *sys = bar->addMenu("&System");
+        sys->addAction("System information", this, [this] { inspect("/local"); });
+        sys->addAction("Save session", this, [this] { if (saveWork()) status->setText("Session saved"); });
+        sys->addSeparator();
+        sys->addAction("Restart workspace", this, [this] { lifecycle(40, "Restart workspace"); });
+        sys->addAction("Exit to console", this, [this] { lifecycle(41, "Exit to console"); });
+        sys->addAction("Reboot system", this, [this] { lifecycle(42, "Reboot system"); });
+        sys->addAction("Power off", this, [this] { lifecycle(43, "Power off"); });
+        auto *file = bar->addMenu("&File");
+        file->addAction("New project", this, [this] { createProjectPrompt(); });
+        file->addAction("New file", this, [this] { newFilePrompt(); });
+        file->addAction("New directory", this, [this] { newDirPrompt(); });
+        file->addAction("Save file", this, [this] { saveCurrentFile(); });
+        auto *edit = bar->addMenu("&Edit");
+        edit->addAction("Undo", this, [this] { editor->undo(); });
+        edit->addAction("Redo", this, [this] { editor->redo(); });
+        edit->addAction("Copy", this, [this] { if (auto *w = qobject_cast<QPlainTextEdit *>(QApplication::focusWidget())) w->copy(); else editor->copy(); });
+        edit->addAction("Paste into editor", this, [this] { editor->paste(); });
+        auto *view = bar->addMenu("&View");
+        view->addAction("Files", this, [this] { leftTabs->setCurrentIndex(1); });
+        view->addAction("Namespace", this, [this] { leftTabs->setCurrentIndex(0); });
+        view->addAction("Editor", this, [this] { topTabs->setCurrentIndex(0); editor->setFocus(); });
+        view->addAction("Terminal", this, [this] { bottomTabs->setCurrentIndex(0); pty->focusTerminal(); });
+        view->addAction("Processes", this, [this] { bottomTabs->setCurrentIndex(1); refreshRunsList(); });
+        auto *tools = bar->addMenu("&Tools");
+        tools->addAction("Packages", this, [this] { inspect("/pkg"); });
+        tools->addAction("Toolchains", this, [this] { inspect("/dev/toolchains"); });
+        tools->addAction("Import observation", this, [this] { addSnapshot(); });
+        auto *help = bar->addMenu("&Help");
+        help->addAction("About", this, [this] { QMessageBox::information(this, "COMOS-W", "Native development workspace.\nSimples e leve. Sempre pronto. Sempre incompleto."); });
+    }
+
 protected:
     void closeEvent(QCloseEvent *event) override {
-        if (!smoke && (fileDirty || notes() != savedNotes) &&
-            QMessageBox::question(this, "Unsaved work", "Discard unsaved editor or note changes?") != QMessageBox::Yes) {
-            event->ignore();
-            return;
-        }
-        saveSession();
-        pty->stopShell();
-        event->accept();
+        event->ignore();
+        lifecycle(41, "Exit to console");
     }
 
 public:
@@ -465,6 +534,7 @@ public:
         topBar->setTextFormat(Qt::PlainText);
         topBar->setStyleSheet("background:#c1e3df;padding:7px;font-weight:bold");
         layout->addWidget(topBar);
+        installMenus(layout);
 
         auto *split = new QSplitter;
         layout->addWidget(split, 1);
@@ -614,13 +684,18 @@ public:
         layout->addWidget(status);
 
         runPollTimer = new QTimer(this);
-        runPollTimer->setInterval(250);
-        connect(runPollTimer, &QTimer::timeout, this, [this] { pollActiveRun(); });
+        runPollTimer->setInterval(750);
+        connect(runPollTimer, &QTimer::timeout, this, [this] {
+            if (bottomTabs->currentIndex() == 1) pollActiveRun();
+        });
+        connect(bottomTabs, &QTabWidget::currentChanged, this, [this](int index) {
+            if (index == 0) pty->focusTerminal();
+            else if (!activeRunId.isEmpty()) pollActiveRun();
+        });
 
         connect(saveFileBtn, &QPushButton::clicked, this, [this] { saveCurrentFile(); });
         connect(reloadFileBtn, &QPushButton::clicked, this, [this] {
             if (!openFileRel.isEmpty()) {
-                fileDirty = false;
                 openFile(openFileRel);
             }
         });

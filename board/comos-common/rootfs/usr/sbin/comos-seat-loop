@@ -1,0 +1,20 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+# Called by the existing root seat launcher, with the seat lock held.
+# Local graphical user is explicitly authorized for these fixed actions only.
+set -eu
+[ "$(id -u)" = 0 ] && [ "$#" = 0 ] || exit 1
+cd /
+while [ ! -e /run/comos-w/stopping ]; do
+    rc=0
+    su -s /bin/sh -c '/usr/bin/comos-w-session' comosw || rc=$?
+    /usr/sbin/comos-seat-cleanup || { echo 'Seat processes remain; refusing lifecycle action' >&2; exit 1; }
+    [ ! -e /run/comos-w/stopping ] || exit 0
+    case "$rc" in
+        40) continue ;;                         # restart workspace
+        0|41) chvt 2 || :; exit 0 ;;             # leave to console
+        42) sync; /sbin/reboot; exit $? ;;      # normal BusyBox init sequence
+        43) sync; /sbin/poweroff; exit $? ;;
+        *) echo "COMOS-W seat exited with status $rc" >&2; chvt 2 || :; exit "$rc" ;;
+    esac
+done

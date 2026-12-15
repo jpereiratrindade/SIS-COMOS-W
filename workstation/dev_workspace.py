@@ -426,6 +426,12 @@ class ProcessRunner:
             exec_argv = ['/bin/sh', '-c', command]
             cmd_display = command.strip()
 
+        with self._lock:
+            if len(self._runs) >= 64:
+                finished = next((rid for rid, run in self._runs.items() if run.proc.poll() is not None), None)
+                if finished is None:
+                    raise ValueError('64 live runs: stop a run before starting another')
+                self._runs.pop(finished)
         env = os.environ.copy()
         env['PATH'] = _augmented_path(self.store.canon_root)
         env['COMOS_DEV_ROOT'] = str(self.store.canon_root)
@@ -443,11 +449,16 @@ class ProcessRunner:
         run_id = secrets.token_hex(6)
         run = _TrackedRun(run_id, proc, norm_cwd, cmd_display[:256], timeout_secs)
         with self._lock:
-            if len(self._runs) >= 64:
-                oldest = next(iter(self._runs))
-                self._runs.pop(oldest, None)
             self._runs[run_id] = run
-        t = threading.Thread(target=self._watch, args=(run,), daemon=True)
+        timeout = threading.Timer(timeout_secs, self._terminate_group, args=(run, 'timed_out'))
+        timeout.daemon = True
+        timeout.start()
+        def watch():
+            try:
+                self._watch(run)
+            finally:
+                timeout.cancel()
+        t = threading.Thread(target=watch, daemon=True)
         t.start()
         return {'run_id': run_id, 'pid': proc.pid, 'cwd': norm_cwd, 'status': 'running'}
 
@@ -478,6 +489,41 @@ class ProcessRunner:
             raise ValueError('unknown run_id')
         self._terminate_group(run, new_status='killed')
         return self.poll(run_id)
+
+    def stop_all(self) -> dict:
+        # Signal every tracked live process group together; bounded grace period.
+        with self._lock:
+            runs = list(self._runs.values())
+        active = []
+        for run in runs:
+            with run.lock:
+                if run.proc.poll() is not None:
+                    continue
+                run.status = 'killed'
+                active.append(run)
+            try:
+                os.killpg(run.proc.pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+        deadline = time.monotonic() + 0.6
+        while time.monotonic() < deadline and any(r.proc.poll() is None for r in active):
+            time.sleep(0.02)
+        for run in active:
+            if run.proc.poll() is None:
+                try:
+                    os.killpg(run.proc.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+        deadline = time.monotonic() + 1.5
+        for run in active:
+            try:
+                rc = run.proc.wait(timeout=max(0.01, deadline - time.monotonic()))
+            except subprocess.TimeoutExpired as exc:
+                raise ValueError('process did not stop; lifecycle cancelled') from exc
+            with run.lock:
+                run.exit_code = rc
+                run.end_mono = time.monotonic()
+        return {'stopped': len(active)}
 
     def list_runs(self) -> list[dict]:
         with self._lock:

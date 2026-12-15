@@ -6,6 +6,11 @@ BOARD_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 
 mkdir -p "$TARGET/data" "$TARGET/dev/shm" "$TARGET/run" "$TARGET/var/lib"
 "$BR2_EXTERNAL_COMOS_W_PATH/board/comos-common/install-foundation.sh" "$TARGET" "comos-w-live-uefi"
+# Local seat lifecycle is workstation-only, not a general server UID policy.
+for name in comos-seat-cleanup comos-seat-loop; do
+    install -m 0755 "$BR2_EXTERNAL_COMOS_W_PATH/board/comos-common/rootfs/usr/sbin/$name" "$TARGET/usr/sbin/$name"
+done
+install -m 0755 "$BR2_EXTERNAL_COMOS_W_PATH/board/comos-common/rootfs/etc/init.d/S90comos-seat" "$TARGET/etc/init.d/S90comos-seat"
 
 [ -x "$TARGET/usr/bin/comos-w-ui" ]
 [ -x "$TARGET/usr/bin/python3" ]

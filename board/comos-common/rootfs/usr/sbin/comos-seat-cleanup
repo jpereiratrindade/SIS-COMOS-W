@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""Reap the dedicated COMOS-W local seat UID, including detached descendants.
+This is a session boundary, not a generic process-killing API.
+"""
+import os
+import signal
+import sys
+import time
+from pathlib import Path
+
+SEAT_UID = 1000
+
+
+def seat_processes():
+    for p in Path('/proc').iterdir():
+        if not p.name.isdecimal():
+            continue
+        try:
+            pid = int(p.name)
+            fd = os.pidfd_open(pid)
+        except ProcessLookupError:
+            continue
+        try:
+            lines = (p / 'status').read_text().splitlines()
+            uids = next(s.split()[1:] for s in lines if s.startswith('Uid:'))
+            state = next(s.split()[1] for s in lines if s.startswith('State:'))
+            if all(int(u) == SEAT_UID for u in uids) and state not in ('Z', 'X'):
+                yield fd
+        except (OSError, StopIteration, ValueError):
+            pass
+        finally:
+            os.close(fd)
+
+
+def drain(grace=2.0, hard=3.0):
+    for sig, duration in ((signal.SIGTERM, grace), (signal.SIGKILL, hard)):
+        deadline = time.monotonic() + duration
+        while True:
+            found = False
+            for fd in seat_processes():
+                found = True
+                try:
+                    signal.pidfd_send_signal(fd, sig)
+                except ProcessLookupError:
+                    pass
+            if not found:
+                return True
+            if time.monotonic() >= deadline:
+                break
+            time.sleep(0.1)
+    return False
+
+
+if __name__ == '__main__':
+    if os.geteuid() != 0 or len(sys.argv) != 1:
+        sys.exit('root seat manager only')
+    if not (hasattr(os, 'pidfd_open') and hasattr(signal, 'pidfd_send_signal')):
+        sys.exit('pidfd support required; refusing unsafe PID fallback')
+    sys.exit(0 if drain() else 1)

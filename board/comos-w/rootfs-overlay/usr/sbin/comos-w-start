@@ -29,4 +29,12 @@ mkdir -p /run/comos-w/user
 chown 1000:1000 /run/comos-w/user
 chmod 0700 /run/comos-w/user
 # Keep the lock in the parent while the unprivileged GUI is running.
-su -s /bin/sh -c '/usr/bin/comos-w-session' comosw
+revoke_qemu_seat() {
+    for dev in /dev/fb0 /dev/dri/card0 /dev/input/event*; do
+        [ -c "$dev" ] || continue
+        chown 0:0 "$dev" 2>/dev/null || :
+        chmod 0600 "$dev" 2>/dev/null || :
+    done
+}
+trap revoke_qemu_seat EXIT
+/usr/sbin/comos-seat-loop
