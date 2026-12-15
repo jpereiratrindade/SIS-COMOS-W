@@ -1,4 +1,4 @@
 # user uid group gid password home shell supplementary-groups comment
 comosw 1000 comosw 1000 ! /data/workstation /bin/sh - COMOS-W live graphical seat
-operator 1001 operator 1001 ! /tmp /bin/sh - COMOS-W local recovery operator
+comosop 1001 comosop 1001 ! /tmp /bin/sh - COMOS-W local recovery operator
 

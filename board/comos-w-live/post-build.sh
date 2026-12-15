@@ -30,45 +30,6 @@ install -m 0755 "$BR2_EXTERNAL_COMOS_W_PATH/board/comos-w-seat/rootfs/etc/init.d
 grep -q '^# BR2_TARGET_GENERIC_REMOUNT_ROOTFS_RW is not set$' "$BR2_CONFIG"
 grep -q '^# BR2_TARGET_ENABLE_ROOT_LOGIN is not set$' "$BR2_CONFIG"
 
-if [ -n "${COMOS_LIVE_OPERATOR_HASH_FILE:-}" ]; then
-    HASH_FILE=$COMOS_LIVE_OPERATOR_HASH_FILE
-    case "$HASH_FILE" in
-        "$BR2_EXTERNAL_COMOS_W_PATH"/*)
-            echo "Refusing operator hash file inside git repository" >&2
-            exit 1
-            ;;
-    esac
-    [ -f "$HASH_FILE" ] && [ ! -L "$HASH_FILE" ] || { echo "Invalid operator hash file" >&2; exit 1; }
-    [ "$(stat -c '%a' "$HASH_FILE")" = "600" ] || { echo "Operator hash file must be mode 0600" >&2; exit 1; }
-    OP_HASH=$(head -n 1 "$HASH_FILE")
-    case "$OP_HASH" in
-        \$6\$*|\$y\$*) ;;
-        *) echo "Operator hash must use SHA-512 (\$6\$) or yescrypt (\$y\$)" >&2; exit 1 ;;
-    esac
-    case "$OP_HASH" in
-        *:*|*[[:space:]]*) echo "Invalid characters in operator hash" >&2; exit 1 ;;
-    esac
-    python3 - "$TARGET/etc/shadow" "$OP_HASH" <<'PY'
-import sys
-from pathlib import Path
-shadow = Path(sys.argv[1])
-op_hash = sys.argv[2]
-lines = shadow.read_text(encoding='utf-8').splitlines()
-updated = []
-found = False
-for line in lines:
-    parts = line.split(':')
-    if parts and parts[0] == 'operator':
-        parts[1] = op_hash
-        found = True
-        updated.append(':'.join(parts))
-    else:
-        updated.append(line)
-if not found:
-    raise SystemExit('operator account missing from shadow')
-shadow.write_text('\n'.join(updated) + '\n', encoding='utf-8')
-PY
-fi
 
 if ! grep -q '^tty1::once:/usr/sbin/comos-w-live-start$' "$TARGET/etc/inittab"; then
     printf '\ntty1::once:/usr/sbin/comos-w-live-start\n' >> "$TARGET/etc/inittab"
