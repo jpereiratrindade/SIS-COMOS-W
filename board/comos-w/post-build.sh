@@ -3,12 +3,17 @@
 set -eu
 TARGET=$1
 mkdir -p "$TARGET/data" "$TARGET/dev/shm" "$TARGET/run" "$TARGET/var/lib"
+"$BR2_EXTERNAL_COMOS_W_PATH/board/comos-common/install-foundation.sh" "$TARGET" "comos-w-qemu"
 # Buildroot may create the home directory in the immutable root; the actual home
 # will be under the mounted, validated data filesystem.
 [ -x "$TARGET/usr/bin/comos-w-ui" ]
 [ -x "$TARGET/usr/bin/python3" ]
 [ -f "$TARGET/usr/lib/comos-w/native_bridge.py" ]
 [ -f "$TARGET/usr/share/fonts/dejavu/DejaVuSansMono.ttf" ]
+[ -x "$TARGET/usr/sbin/comos-storage-mount" ]
+[ -x "$TARGET/usr/sbin/comos-node-identity" ]
+[ -x "$TARGET/usr/bin/comos-status" ]
+[ -x "$TARGET/etc/init.d/S35comos-data" ]
 grep -q '^# BR2_TARGET_GENERIC_REMOUNT_ROOTFS_RW is not set$' "$BR2_CONFIG"
 # BusyBox starts once on the virtual graphical VT; ttyS0 stays available.
 if ! grep -q '^tty1::once:/usr/sbin/comos-w-start$' "$TARGET/etc/inittab"; then

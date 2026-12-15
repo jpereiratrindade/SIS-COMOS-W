@@ -1,0 +1,21 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+# Mount validated data volume (if configured) and establish node identity state.
+set -eu
+
+case "${1:-}" in
+start)
+    rc=0
+    /usr/sbin/comos-storage-mount start || rc=$?
+    /usr/sbin/comos-node-identity start || :
+    exit "$rc"
+    ;;
+stop)
+    /usr/sbin/comos-node-identity stop || :
+    /usr/sbin/comos-storage-mount stop
+    ;;
+*)
+    exit 2
+    ;;
+esac
+
