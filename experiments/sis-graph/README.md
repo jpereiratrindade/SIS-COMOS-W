@@ -94,3 +94,17 @@ Try `menu`, `esc`, `menu`, `next`, `next`, `enter`, `no`, `menu`, `click 1 1`, `
 - E: Buildroot opt-in image, physical regression and side-by-side comparison with stabilized Qt baseline. No default switch before validation.
 
 Keep the current Gemini work in its own checkout. Use a dedicated Git worktree/branch for this experiment, apply with `git apply --check`, test, and commit only `experiments/sis-graph`. Avoid changing the original branch, caches or boot media. Do not merge automatically. Record commit, compiler, architecture, test outputs and failures. The next patch should extend this tree only.
+
+## alpha.3 — internal window system
+
+`./build/sis-graph-window --desktop` (adjust build path) selects the new
+in-process desktop; no flag preserves the alpha.2 workspace. F2/F3/F4 open
+resource/research/console surfaces, F6 cycles their stacking order, F1 opens
+System. Drag title bars to move, bottom-right corners to resize; O maximizes
+or restores and X closes. Ctrl+Q exits the host window. Windows are bounded,
+with a maximum of 12. The original request confirmation and no-authority
+contract are preserved. Console content is still a request display, not a PTY.
+The external window is still provided by X11/XWayland; this is NOT an X11
+window manager or Wayland compositor for independent clients. No changes to
+COMOS Foundation, Buildroot or the Qt implementation. Typography is still
+the alpha.2 geometric alphabet; FreeType/HarfBuzz and antialiasing are pending.
