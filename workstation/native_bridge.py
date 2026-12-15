@@ -15,22 +15,24 @@ from dev_workspace import (
     is_dev_root_executable,
     probe_toolchains,
 )
+from pkg_manager import PkgStore, default_pkg_root
 from text_workspace import NoteStore, default_state_dir, inspect, paths
 
 LIMIT = 1024 * 1024
 
 
 class Bridge:
-    def __init__(self, directory=None, dev_root=None):
+    def __init__(self, directory=None, dev_root=None, pkg_root=None):
         self.workspace = Workspace()
         state_dir = directory or default_state_dir()
         self.store = NoteStore(state_dir)
         self.session_store = SessionStore(state_dir)
         self.dev_store = DevFileStore(dev_root or default_dev_root())
         self.runner = ProcessRunner(self.dev_store)
+        self.pkg_store = PkgStore(pkg_root or default_pkg_root())
 
     def _all_paths(self):
-        return paths(self.workspace) + dev_namespace_paths(self.dev_store)
+        return paths(self.workspace) + dev_namespace_paths(self.dev_store) + ['/pkg', '/pkg/installed', '/pkg/generations']
 
     def call(self, request):
         if not isinstance(request, dict):
@@ -53,6 +55,12 @@ class Bridge:
                 if path not in dev_namespace_paths(self.dev_store):
                     raise ValueError('unknown /dev resource path')
                 return inspect_dev_namespace(self.dev_store, self.runner, path)
+            if path == '/pkg':
+                return self.pkg_store.status()
+            if path == '/pkg/installed':
+                return {'source': 'local pkg store', 'packages': self.pkg_store.list_installed()}
+            if path == '/pkg/generations':
+                return {'source': 'local pkg store', 'generations': self.pkg_store.list_generations()}
             return inspect(self.workspace, path)
         if op == 'import' and set(request) == {'op', 'file'}:
             file = request['file']
