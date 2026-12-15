@@ -40,6 +40,18 @@ STAMP="$OUT/.comos-foundation-pin"
 if [[ -e "$OUT/.config" ]]; then
     [[ -f "$STAMP" && $(cat "$STAMP") == "$PIN" ]] || { echo 'Choose a fresh OUTPUT_DIR for this foundation commit' >&2; exit 1; }
 fi
+# A changed live kernel/BusyBox/defconfig must never reuse an older output.
+LIVE_STAMP="$OUT/.comos-live-config-inputs"
+if [[ "$PROFILE" == live ]]; then
+    LIVE_INPUTS=$(cd "$ROOT" && sha256sum "configs/$DEFCONFIG" \
+        board/comos-w-live/linux.fragment board/comos-w/busybox.fragment \
+        board/comos-w-live/busybox-boot.fragment | sha256sum | awk '{print $1}')
+    if [[ -e "$OUT/.config" ]]; then
+        [[ -f "$LIVE_STAMP" && $(cat "$LIVE_STAMP") == "$LIVE_INPUTS" ]] || {
+            echo 'Live boot configuration changed: choose a fresh OUTPUT_DIR' >&2; exit 1;
+        }
+    fi
+fi
 args=(-C "$BR" "O=$OUT" "BR2_EXTERNAL=$COMMON:$ROOT")
 check() {
     python3 "$ROOT/tests/comos/native-profile-test.py" --profile "$PROFILE" --config "$OUT/.config" --root "$ROOT"
@@ -50,6 +62,7 @@ config)
     make "${args[@]}" "$DEFCONFIG"
     check
     printf "%s\n" "$PIN" > "$STAMP"
+    if [[ "$PROFILE" == live ]]; then printf "%s\n" "$LIVE_INPUTS" > "$LIVE_STAMP"; fi
     ;;
 source)
     check
@@ -67,6 +80,10 @@ build)
         test -s "$OUT/images/bzImage"
         test -s "$OUT/images/rootfs.ext4"
         test -s "$OUT/images/disk.img"
+        test -s "$OUT/images/comos-w-ram.cpio.gz"
+        test -s "$OUT/images/COMOS-W-BOOT-MANIFEST.json"
+        (cd "$OUT/images" && sha256sum -c COMOS-W-LIVE-SHA256SUMS)
+        PATH="$OUT/host/bin:$OUT/host/sbin:$PATH" python3 "$ROOT/tests/comos/live-image-verify.py" "$OUT/images"
         test -s "$OUT/images/COMOS-W-LIVE-SHA256SUMS"
     fi
     echo "Images ($PROFILE): $OUT/images"

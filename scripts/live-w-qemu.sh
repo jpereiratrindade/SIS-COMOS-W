@@ -7,11 +7,14 @@ OUT=$(realpath -m "${OUTPUT_DIR:-$ROOT/output/live-uefi-x86_64-comos-w}")
 
 HEADLESS=0
 CONTROL_DISK=0
+TRANSPORT=virtio
 for arg in "$@"; do
     case "$arg" in
         --headless) HEADLESS=1 ;;
         --control-disk) CONTROL_DISK=1 ;;
-        *) echo "Unsupported option: $arg (allowed: --headless, --control-disk)" >&2; exit 2 ;;
+        --usb2) TRANSPORT=usb2 ;;
+        --usb3) TRANSPORT=usb3 ;;
+        *) echo "Unsupported option: $arg (allowed: --headless, --control-disk, --usb2, --usb3)" >&2; exit 2 ;;
     esac
 done
 
@@ -54,6 +57,7 @@ if [[ -r /dev/kvm && -w /dev/kvm ]]; then ACCEL=kvm; fi
 DISPLAY_ARGS=(-display gtk -serial mon:stdio)
 if [[ "$HEADLESS" -eq 1 ]]; then
     DISPLAY_ARGS=(-display none -serial stdio)
+    echo "Select the last GRUB entry (serial diagnostics) before timeout for kernel logs." >&2
 fi
 
 EXTRA_DRIVES=()
@@ -65,11 +69,21 @@ if [[ "$CONTROL_DISK" -eq 1 ]]; then
     EXTRA_DRIVES=(-drive "file=$TMP_CTRL,format=raw,if=virtio,snapshot=off")
 fi
 
+case "$TRANSPORT" in
+    virtio) BOOT_DRIVE=(-drive "file=disk.img,format=raw,if=virtio,snapshot=on") ;;
+    usb2) BOOT_DRIVE=(-device ich9-usb-ehci1,id=ehci
+        -drive "file=disk.img,format=raw,if=none,id=stick,snapshot=on"
+        -device usb-storage,bus=ehci.0,drive=stick,id=bootusb) ;;
+    usb3) BOOT_DRIVE=(-device qemu-xhci,id=xhci
+        -drive "file=disk.img,format=raw,if=none,id=stick,snapshot=on"
+        -device usb-storage,bus=xhci.0,drive=stick,id=bootusb) ;;
+esac
+
 qemu-system-x86_64 \
     -machine q35 -accel "$ACCEL" -m 2048 -smp 2 -vga std \
     -drive "if=pflash,format=raw,readonly=on,file=$OVMF_CODE" \
     -drive "if=pflash,format=raw,file=$TMP_VARS" \
-    -drive "file=disk.img,format=raw,if=virtio,snapshot=on" \
+    "${BOOT_DRIVE[@]}" \
     "${EXTRA_DRIVES[@]}" \
     -nic none "${DISPLAY_ARGS[@]}"
 

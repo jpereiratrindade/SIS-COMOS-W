@@ -7,9 +7,13 @@ image efi-part.vfat {
 		file bzImage {
 			image = "bzImage"
 		}
+
+		file "comos-w-ram.cpio.gz" {
+			image = "comos-w-ram.cpio.gz"
+		}
 	}
 
-	size = 32736K # 32MB - 32KB
+	size = @EFI_SIZE@M
 }
 
 image disk.img {

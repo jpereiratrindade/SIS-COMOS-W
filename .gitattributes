@@ -1,0 +1,2 @@
+# Preserve the raw serial capture, including console CR and trailing spaces.
+development/evidence/COMOS-BOOT-EXP01-A/ram-diskless.log -whitespace

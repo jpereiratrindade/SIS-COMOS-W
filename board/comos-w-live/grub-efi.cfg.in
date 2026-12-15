@@ -1,19 +1,37 @@
 set default="0"
-set timeout="5"
+set timeout="10"
 
+# Keep GRUB serial available for automated OVMF diagnostics. Linux serial
+# output is opt-in only, not part of the physical graphical profiles.
 serial --unit=0 --speed=115200 --word=8 --parity=no --stop=1
 terminal_input console serial
 terminal_output console serial
 
-menuentry "COMOS-W Live UEFI (volatile RAM session - read-only media)" {
-    linux /bzImage root=PARTUUID=@ROOT_PARTUUID@ rootwait ro console=tty0 console=ttyS0,115200n8
+menuentry "COMOS-W Live UEFI - compatibility (RAM, volatile)" {
+    linux /bzImage ro console=tty0 nomodeset comos.boot=ram
+    initrd /comos-w-ram.cpio.gz
 }
 
-menuentry "COMOS-W Live UEFI (USB persistent data partition)" {
-    linux /bzImage root=PARTUUID=@ROOT_PARTUUID@ rootwait ro comos.data_partuuid=@DATA_PARTUUID@ console=tty0 console=ttyS0,115200n8
+menuentry "COMOS-W Live UEFI - native graphics (RAM, experimental)" {
+    linux /bzImage ro console=tty0 comos.boot=ram
+    initrd /comos-w-ram.cpio.gz
 }
 
-menuentry "COMOS-W Live UEFI (console diagnostics only)" {
-    linux /bzImage root=PARTUUID=@ROOT_PARTUUID@ rootwait ro comos.seat=console console=tty0 console=ttyS0,115200n8
+menuentry "COMOS-W Live UEFI - recovery console (RAM)" {
+    linux /bzImage ro console=tty0 nomodeset comos.boot=ram comos.seat=console
+    initrd /comos-w-ram.cpio.gz
+}
+
+menuentry "COMOS-W Live UEFI - compatibility (USB root, volatile data)" {
+    linux /bzImage root=PARTUUID=@ROOT_PARTUUID@ rootwait ro rootflags=noload console=tty0 nomodeset comos.boot=usb
+}
+
+menuentry "COMOS-W Live UEFI - USB persistent data (explicit opt-in)" {
+    linux /bzImage root=PARTUUID=@ROOT_PARTUUID@ rootwait ro rootflags=noload console=tty0 nomodeset comos.boot=usb comos.data_partuuid=@DATA_PARTUUID@
+}
+
+menuentry "COMOS-W Live UEFI - serial diagnostics (RAM, VM)" {
+    linux /bzImage ro console=ttyS0,115200n8 nomodeset comos.boot=ram comos.seat=console
+    initrd /comos-w-ram.cpio.gz
 }
 

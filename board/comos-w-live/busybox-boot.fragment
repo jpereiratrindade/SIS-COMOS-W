@@ -1,0 +1,8 @@
+# Early userspace applets, intentionally limited to the physical Live profile.
+CONFIG_ASH=y
+CONFIG_MOUNT=y
+CONFIG_FEATURE_MOUNT_FLAGS=y
+CONFIG_LOSETUP=y
+CONFIG_SWITCH_ROOT=y
+CONFIG_POWEROFF=y
+CONFIG_SLEEP=y
