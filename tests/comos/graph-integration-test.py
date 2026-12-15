@@ -28,12 +28,11 @@ image = module('image', 'tests/comos/live-image-verify.py')
 
 
 class Integration(unittest.TestCase):
-    def test_graph_default_and_legacy_default_are_distinct(self):
+    def test_graph_default_and_compatibility_recovery(self):
         template = (ROOT/'board/comos-w-live/grub-efi.cfg.in').read_text()
         text = template.replace('@ROOT_PARTUUID@', 'root').replace('@DATA_PARTUUID@', 'data')
-        image.grub_policy(text, 'root', 'data', 'qt-live')
-        with self.assertRaises(ValueError): image.grub_policy(text, 'root', 'data', 'graph')
-        image.grub_policy(text.replace('set default="0"', 'set default="1"'), 'root', 'data', 'graph')
+        image.grub_policy(text, 'root', 'data', 'graph')
+        with self.assertRaises(ValueError): image.grub_policy(text.replace('set default="1"', 'set default="0"'), 'root', 'data', 'graph')
 
     def test_image_marker_rejected_before_reading_disk(self):
         with tempfile.TemporaryDirectory() as temp:

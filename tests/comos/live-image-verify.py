@@ -84,17 +84,17 @@ def compare_partition(disk, part, source):
             remaining -= n
 
 
-def grub_policy(text, root, data, profile='qt-live'):
-    need(profile in ('graph', 'qt-live'), 'unknown image profile')
+def grub_policy(text, root, data, profile='graph'):
+    need(profile == 'graph', 'only GRAPH is active')
     need('@ROOT_PARTUUID@' not in text and '@DATA_PARTUUID@' not in text, 'unresolved GRUB token')
     blocks = re.findall(r'menuentry "([^"]+)"\s*\{([^}]+)\}', text)
-    default = '1' if profile == 'graph' else '0'
+    default = '1'
     need(len(blocks) == 6 and f'set default="{default}"' in text, 'unexpected GRUB menu/default for profile')
     for i, (name, body) in enumerate(blocks):
         linux = next((l.split() for l in body.splitlines() if l.strip().startswith('linux ')), [])
         need(linux[:2] == ['linux', '/bzImage'] and 'ro' in linux, f'{name}: unsafe linux line')
         need(('nomodeset' in linux) == (i != 1), f'{name}: wrong graphics profile')
-        need(('comos.seat=console' in linux) == (i in (2, 5)), f'{name}: wrong seat mode')
+        need(('comos.seat=console' in linux) == (i in (0, 2, 3, 5)), f'{name}: wrong seat mode')
         need(any(x.startswith('console=ttyS0') for x in linux) == (i == 5), f'{name}: serial policy')
         need(('console=tty0' in linux) == (i != 5), f'{name}: local console policy')
         if i in (0, 1, 2, 5):
@@ -145,10 +145,10 @@ def verify_ram_payload(archive, rootfs):
 
 def verify(images, profile=None):
     marker = images / 'COMOS-W-LIVE-PROFILE.txt'
-    detected = marker.read_text().strip() if marker.is_file() else 'qt-live'
+    detected = marker.read_text().strip() if marker.is_file() else None
     if profile is not None:
         need(marker.is_file() and detected == profile, 'missing or mismatched image profile marker')
-    need(detected in ('graph', 'qt-live'), 'unknown image profile')
+    need(detected == 'graph', 'only marked GRAPH images are active')
     disk = images / 'disk.img'
     esp, root, data = partitions(disk)
     need([p[0] for p in (esp, root, data)] == ['c12a7328-f81f-11d2-ba4b-00a0c93ec93b', '4f68bce3-e8cd-4db1-96e7-fbcaf984b709', '0fc63daf-8483-4772-8e79-3d69d8477de4'], 'wrong GPT partition types')
@@ -172,6 +172,6 @@ def verify(images, profile=None):
 if __name__ == '__main__':
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('images', type=Path)
-    p.add_argument('--profile', choices=['graph', 'qt-live'])
+    p.add_argument('--profile', choices=['graph'], default='graph')
     a = p.parse_args()
     verify(a.images.resolve(), a.profile)

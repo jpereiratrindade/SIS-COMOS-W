@@ -10,9 +10,9 @@ def active_profile(config):
     lines = set(config.read_text().splitlines())
     graph = 'BR2_PACKAGE_SIS_GRAPH=y' in lines
     qt = 'BR2_PACKAGE_COMOS_W_UI=y' in lines
-    if graph == qt:
-        raise ValueError('Expected exactly one GRAPH or legacy Qt workstation composition')
-    return 'graph' if graph else 'qt-live'
+    if not graph or qt:
+        raise ValueError('Only GRAPH without the retired Qt UI is active')
+    return 'graph'
 
 
 def source_patterns(profile):
@@ -20,13 +20,11 @@ def source_patterns(profile):
                 'board/comos-w/busybox.fragment', 'board/comos-w-seat/*',
                 'scripts/check-foundation.sh', 'tests/comos/live-image-verify.py',
                 'tests/comos/live-boot-config-test.py', 'workstation/*.py']
-    if profile == 'graph':
-        patterns += ['configs/comos_w_graph_live_x86_64_defconfig', 'board/comos-w-graph/*',
+    if profile != 'graph':
+        raise ValueError('Only GRAPH is active')
+    patterns += ['configs/comos_w_graph_live_x86_64_defconfig', 'board/comos-w-graph/*',
                      'package/sis-graph/*', 'graph/src/*', 'graph/include/*', 'graph/CMakeLists.txt',
                      'graph/COPYING', 'scripts/graph*', 'tests/comos/graph-live-policy.py']
-    else:
-        patterns += ['configs/comos_w_live_x86_64_defconfig', 'package/comos-w-ui/*',
-                     'native/*', 'scripts/native-w-build.sh']
     return patterns
 
 
@@ -45,7 +43,7 @@ def generate(root, build, config, images):
             artifacts[name] = digest
     manifest = {
         'schema': 'comos.boot.manifest.v1', 'profile': profile,
-        'defconfig': 'configs/comos_w_graph_live_x86_64_defconfig' if profile == 'graph' else 'configs/comos_w_live_x86_64_defconfig',
+        'defconfig': 'configs/comos_w_graph_live_x86_64_defconfig',
         'workstation_commit': revision['commit'], 'workstation_dirty': revision['dirty'],
         'foundation_commit': foundation['commit'], 'foundation_dirty': foundation['dirty'],
         'buildroot_version': '2026.08.1',

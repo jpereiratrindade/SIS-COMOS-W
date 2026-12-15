@@ -7,12 +7,9 @@ ROOT_DIR=$(CDPATH= cd -- "$BOARD_DIR/../.." && pwd)
 PATH="$HOST_DIR/bin:$HOST_DIR/sbin:$PATH"
 export PATH
 
-PROFILE=qt-live
-BOOT_DEFAULT=0
-if grep -Fxq 'BR2_PACKAGE_SIS_GRAPH=y' "$BR2_CONFIG"; then
-    PROFILE=graph
-    BOOT_DEFAULT=1
-fi
+PROFILE=graph
+BOOT_DEFAULT=1
+python3 -B "$ROOT_DIR/tests/comos/graph-live-policy.py" "$BR2_CONFIG"
 printf '%s\n' "$PROFILE" > "$BINARIES_DIR/COMOS-W-LIVE-PROFILE.txt"
 
 [ -f "$BINARIES_DIR/rootfs.ext2" ] || { echo "Missing rootfs.ext2" >&2; exit 1; }

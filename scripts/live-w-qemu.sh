@@ -11,25 +11,31 @@ TRANSPORT=virtio
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --profile)
-            [[ $# -ge 2 ]] || { echo 'Missing --profile graph|qt-live' >&2; exit 2; }
+            [[ $# -ge 2 ]] || { echo 'Missing --profile graph' >&2; exit 2; }
             PROFILE=$2; shift ;;
         --headless) HEADLESS=1 ;;
         --control-disk) CONTROL_DISK=1 ;;
         --usb2) TRANSPORT=usb2 ;;
         --usb3) TRANSPORT=usb3 ;;
-        *) echo "Unsupported option: $1 (allowed: --profile graph|qt-live, --headless, --control-disk, --usb2, --usb3)" >&2; exit 2 ;;
+        *) echo "Unsupported option: $1 (allowed: --profile graph, --headless, --control-disk, --usb2, --usb3)" >&2; exit 2 ;;
     esac
     shift
 done
 case "$PROFILE" in
     graph) DEFAULT_OUT="$ROOT/output/live-uefi-x86_64-comos-w-graph" ;;
-    qt-live) DEFAULT_OUT="$ROOT/output/live-uefi-x86_64-comos-w" ;;
-    *) echo 'Unknown profile (expected graph or qt-live)' >&2; exit 2 ;;
+    *) echo 'Qt retired; only graph profile is active' >&2; exit 2 ;;
 esac
 OUT=$(realpath -m "${OUTPUT_DIR:-$DEFAULT_OUT}")
 [[ -f "$OUT/images/COMOS-W-LIVE-PROFILE.txt" && $(cat "$OUT/images/COMOS-W-LIVE-PROFILE.txt") == "$PROFILE" ]] || {
-    echo "Image profile missing or mismatched; expected $PROFILE in $OUT/images" >&2; exit 1;
+    echo "Refusing non-GRAPH output: expected graph profile marker in $OUT/images" >&2; exit 1;
 }
+python3 -B - "$OUT/images/COMOS-W-BOOT-MANIFEST.json" <<'PY'
+import json, sys
+from pathlib import Path
+p = Path(sys.argv[1])
+if not p.is_file() or json.loads(p.read_text()).get('profile') != 'graph':
+    sys.exit('Image lacks GRAPH provenance')
+PY
 
 find_ovmf_pair() {
     for pair in \
