@@ -72,3 +72,23 @@ Exige `rustc` disponível; não é usado pela GUI e não é necessário para os 
 Python. A sonda lê somente `/proc/uptime`, sem aceitar caminhos ou privilégios.
 `make smoke-gui` usa Xvfb e notas temporárias, sem alterar o estado pessoal.
 Ver `docs/comos/workstation/EXP01-W-A.md` para critérios e limitações.
+
+## EXP02-W-A — Native Workstation Foundation
+
+Novo perfil Buildroot isolado, exclusivamente QEMU nesta etapa. A GUI mantém a
+interação textual, agora com Qt Widgets/C++ diretamente em LinuxFB; o backend
+Python existente é reutilizado por pipes locais. O protótipo Tk no Fedora
+continua disponível como referência. Ver `docs/comos/workstation/EXP02-W-A.md`.
+
+```sh
+make native-test
+make native-config
+make native-source
+JOBS=4 make native-build
+make native-data
+make native-run
+```
+
+O console serial root sem senha existe exclusivamente na VM offline, nunca
+como política para instalação física. A interface gráfica usa UID 1000.
+Não há instalação física, rede, desktop de terceiros nem execução remota.

@@ -1,0 +1,4 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+# The native UI has a separate launcher. This command preserves the Python CLI.
+exec /usr/bin/python3 -B /usr/lib/comos-w/comos_w.py "$@"

@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.16)
+project(comos_w_ui LANGUAGES CXX)
+find_package(Qt6 REQUIRED COMPONENTS Widgets)
+add_executable(comos-w-ui main.cpp)
+target_compile_features(comos-w-ui PRIVATE cxx_std_17)
+target_compile_options(comos-w-ui PRIVATE -Wall -Wextra -Wpedantic)
+target_link_libraries(comos-w-ui PRIVATE Qt6::Widgets)
+install(TARGETS comos-w-ui RUNTIME DESTINATION bin)

@@ -1,0 +1,7 @@
+config BR2_PACKAGE_COMOS_W_UI
+	bool "COMOS-W text workspace"
+	depends on BR2_PACKAGE_QT6BASE_WIDGETS
+	depends on BR2_PACKAGE_PYTHON3
+	help
+	  Local-first native text workspace with a small, observational
+	  Python backend. No network access or shell command execution.

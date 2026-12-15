@@ -1,0 +1,2 @@
+# user uid group gid password home shell supplementary-groups comment
+comosw 1000 comosw 1000 ! /data/workstation /bin/sh - COMOS-W isolated graphical session
