@@ -10,7 +10,8 @@ constexpr Size bounded(Size s) noexcept {
 }
 constexpr bool fits(Size s) noexcept { return s.w >= 24 && s.h >= 9; }
 constexpr bool sensitive(Operation op) noexcept {
-    return op == Operation::return_console || op == Operation::restart_workspace;
+    return op == Operation::return_console || op == Operation::restart_workspace
+        || op == Operation::reboot_system || op == Operation::power_off;
 }
 void close(State& s) noexcept {
     s.overlay = Overlay::none; s.pending.reset(); s.pressed.reset(); s.menu_index = 0;
@@ -46,6 +47,8 @@ void activate(Transition& t, Target target) noexcept {
             case Target::menu_1: choose(t,1); return;
             case Target::menu_2: choose(t,2); return;
             case Target::menu_3: choose(t,3); return;
+            case Target::menu_4: choose(t,4); return;
+            case Target::menu_5: choose(t,5); return;
             default: close(s); return; // consume dismissal; no click-through
         }
     }
@@ -76,7 +79,7 @@ Layout layout(const State& s) noexcept {
     l.research={left,1,w-left,h-1-lower};
     l.terminal={left,h-lower,w-left,lower};
     if (s.overlay==Overlay::menu) {
-        l.overlay={0,1,24,4};
+        l.overlay={0,1,24,static_cast<int>(operations.size())};
         for(std::size_t i=0;i<l.menu_items.size();++i)
             l.menu_items[i]={0,1+static_cast<int>(i),24,1};
     } else if (s.overlay==Overlay::confirm) {
@@ -95,7 +98,7 @@ Target hit(const State& s, Point p) noexcept {
     }
     if(l.menu_button.contains(p)) return Target::toggle_menu;
     if(s.overlay==Overlay::menu) {
-        constexpr std::array targets{Target::menu_0,Target::menu_1,Target::menu_2,Target::menu_3};
+        constexpr std::array targets{Target::menu_0,Target::menu_1,Target::menu_2,Target::menu_3,Target::menu_4,Target::menu_5};
         for(std::size_t i=0;i<targets.size();++i) if(l.menu_items[i].contains(p)) return targets[i];
         return Target::none;
     }
@@ -154,8 +157,21 @@ std::string_view name(Operation op) noexcept {
     switch(op) { case Operation::inspect_system:return "inspect_system";
         case Operation::inspect_display:return "inspect_display";
         case Operation::return_console:return "return_console";
-        case Operation::restart_workspace:return "restart_workspace"; }
+        case Operation::restart_workspace:return "restart_workspace";
+        case Operation::reboot_system:return "reboot_system";
+        case Operation::power_off:return "power_off"; }
     return "unknown";
+}
+std::string_view operation_label(Operation op) noexcept {
+    switch(op) {
+        case Operation::inspect_system:return "System information";
+        case Operation::inspect_display:return "Display information";
+        case Operation::return_console:return "Exit to console";
+        case Operation::restart_workspace:return "Restart workspace";
+        case Operation::reboot_system:return "Restart computer";
+        case Operation::power_off:return "Power off computer";
+    }
+    return "Unknown operation";
 }
 std::string_view name(Focus f) noexcept {
     switch(f) { case Focus::resources:return "resources"; case Focus::research:return "research";

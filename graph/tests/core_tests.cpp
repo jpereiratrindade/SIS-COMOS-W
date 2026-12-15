@@ -27,7 +27,7 @@ void menu() {
 void focus() {
     auto s=initial(); click(s,{30,22}); CHECK(s.focus==Focus::terminal);
     key(s,Key::menu); key(s,Key::escape); CHECK(s.focus==Focus::terminal);
-    key(s,Key::menu); key(s,Key::previous); CHECK(s.menu_index==3);
+    key(s,Key::menu); key(s,Key::previous); CHECK(s.menu_index==operations.size()-1);
     key(s,Key::next); CHECK(s.menu_index==0);
     click(s,{30,2}); CHECK(s.overlay==Overlay::none); CHECK(s.focus==Focus::terminal);
     click(s,{30,2}); CHECK(s.focus==Focus::research);
@@ -58,8 +58,8 @@ void geometry() {
 }
 void authority() {
     auto s=initial(); CHECK(!key(s,Key::yes).request);
-    for(auto op:{Operation::return_console,Operation::restart_workspace}) {
-        const int row=op==Operation::return_console?3:4;
+    for(auto op:{Operation::return_console,Operation::restart_workspace,Operation::reboot_system,Operation::power_off}) {
+        const int row=static_cast<int>(op)+1;
         key(s,Key::menu); CHECK(!click(s,{1,row}).request); CHECK(s.pending==op);
         CHECK(!key(s,Key::activate).request); CHECK(!key(s,Key::menu).request);
         CHECK(!key(s,Key::no).request); CHECK(s.overlay==Overlay::none);
@@ -87,7 +87,7 @@ void replay() {
     auto a=initial(), b=initial();
     for(const auto& e:trace) {
         auto old=a; auto ta=step(a,e); auto tb=step(b,e); CHECK(ta==tb);
-        if(ta.request && (ta.request->operation==Operation::return_console || ta.request->operation==Operation::restart_workspace)) {
+        if(ta.request && ta.request->operation!=Operation::inspect_system && ta.request->operation!=Operation::inspect_display) {
             CHECK(old.overlay==Overlay::confirm && old.pending==ta.request->operation);
             if(auto k=std::get_if<KeyEvent>(&e)) CHECK(k->key==Key::yes);
             else { CHECK(std::holds_alternative<PointerUp>(e)); CHECK(old.pressed==Target::confirm_yes); }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "sis/graph/session.hpp"
+#include "sis/graph/lifecycle.hpp"
 #include "sis/graph/presentation.hpp"
 #include "xdg-shell-client-protocol.h"
 #include <wayland-client.h>
@@ -8,6 +9,7 @@
 #include <linux/input-event-codes.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
+#include <sys/utsname.h>
 #include <unistd.h>
 #include <poll.h>
 #include <algorithm>
@@ -38,6 +40,31 @@ class Host {
     Session session; FrameHistory history; Size size{960,528},pending{960,528}; Point pos{};
     bool running{true},configured{},pointer_here{},keyboard_here{},frame_pending{},smoke{},fullscreen{},failed{};
     unsigned submitted{},completed{}; bool force_damage{true};
+    bool native_seat{}; int exit_code{};
+    void handle_request(){
+        if(!running)return;
+        const auto request=session.take_request(); if(!request)return;
+        const auto op=request->operation;
+        std::cout<<"REQUEST: "<<name(op)<<'\n'<<std::flush;
+        if(const auto code=seat_exit_code(op,native_seat)){
+            exit_code=*code;running=false;return;
+        }
+        switch(op){
+            case Operation::inspect_system:{
+                struct utsname u{};
+                if(uname(&u)==0){auto info=std::string(u.sysname)+" "+u.release+" / "+u.machine;session.report(info);std::cout<<info<<'\n';}
+                else session.report("System information unavailable");
+                break;
+            }
+            case Operation::inspect_display:{auto info=std::string("Wayland / surface ")+std::to_string(size.w)+" x "+std::to_string(size.h)+" / CPU";session.report(info);std::cout<<info<<'\n';break;}
+            case Operation::restart_workspace:session.restart_workspace();break;
+            case Operation::return_console:running=false;break;
+            case Operation::reboot_system:case Operation::power_off:
+                session.report("Blocked: host power operations disabled");
+                std::cout<<"Blocked: host power operations disabled\n";break;
+        }
+        std::cout<<std::flush;
+    }
     std::string failure;
     template<class F> void guard(F f) noexcept {try{f();}catch(const std::exception& e){failed=true;running=false;try{failure=e.what();}catch(...){}}catch(...){failed=true;running=false;}}
     static Host& self(void* p){return *static_cast<Host*>(p);}
@@ -65,7 +92,7 @@ class Host {
     static void pointer_enter(void* p,wl_pointer* ptr,uint32_t serial,wl_surface* s,wl_fixed_t x,wl_fixed_t y){auto& h=self(p);h.pointer_here=s==h.surface;h.pos={wl_fixed_to_int(x),wl_fixed_to_int(y)};h.guard([&]{if(h.pointer_here)h.show_cursor(ptr,serial);});}
     static void pointer_leave(void* p,wl_pointer*,uint32_t,wl_surface*){auto& h=self(p);h.pointer_here=false;h.guard([&]{h.session.cancel();});}
     static void motion(void* p,wl_pointer*,uint32_t,wl_fixed_t x,wl_fixed_t y){auto& h=self(p);h.pos={wl_fixed_to_int(x),wl_fixed_to_int(y)};h.guard([&]{if(h.pointer_here)h.session.motion(h.pos);});}
-    static void button(void* p,wl_pointer*,uint32_t,uint32_t,uint32_t b,uint32_t state){auto& h=self(p);h.guard([&]{if(h.pointer_here&&b==BTN_LEFT){if(state==WL_POINTER_BUTTON_STATE_PRESSED)h.session.down(h.pos);else h.session.up(h.pos);}});}
+    static void button(void* p,wl_pointer*,uint32_t,uint32_t,uint32_t b,uint32_t state){auto& h=self(p);h.guard([&]{if(h.running&&h.pointer_here&&b==BTN_LEFT){if(state==WL_POINTER_BUTTON_STATE_PRESSED)h.session.down(h.pos);else h.session.up(h.pos);h.handle_request();}});}
     static void axis(void*,wl_pointer*,uint32_t,uint32_t,wl_fixed_t){}
     static void pointer_frame(void*,wl_pointer*){}
     static void axis_source(void*,wl_pointer*,uint32_t){}
@@ -81,10 +108,10 @@ class Host {
     static void keyboard_leave(void* p,wl_keyboard*,uint32_t,wl_surface*){auto& h=self(p);h.keyboard_here=false;h.guard([&]{h.session.cancel();});}
     static void modifiers(void* p,wl_keyboard*,uint32_t,uint32_t dep,uint32_t lat,uint32_t lock,uint32_t group){auto& h=self(p);if(h.keys)xkb_state_update_mask(h.keys,dep,lat,lock,0,0,group);}
     static void repeat_info(void*,wl_keyboard*,int32_t,int32_t){}
-    static void key(void* p,wl_keyboard*,uint32_t,uint32_t,uint32_t code,uint32_t st){auto& h=self(p);h.guard([&]{if(!h.keys||!h.keyboard_here||st!=WL_KEYBOARD_KEY_STATE_PRESSED||code>65527)return;
+    static void key(void* p,wl_keyboard*,uint32_t,uint32_t,uint32_t code,uint32_t st){auto& h=self(p);h.guard([&]{if(!h.running||!h.keys||!h.keyboard_here||st!=WL_KEYBOARD_KEY_STATE_PRESSED||code>65527)return;
         auto sym=xkb_state_key_get_one_sym(h.keys,code+8);const auto mod=[&](const char* name){return xkb_state_mod_name_is_active(h.keys,name,XKB_STATE_MODS_EFFECTIVE)>0;};
         if((sym==XKB_KEY_q||sym==XKB_KEY_Q)&&mod(XKB_MOD_NAME_CTRL)){h.running=false;return;}
-        switch(sym){case XKB_KEY_F1:h.session.key(SessionKey::menu);break;case XKB_KEY_F2:h.session.key(SessionKey::resources);break;case XKB_KEY_F3:h.session.key(SessionKey::research);break;case XKB_KEY_F4:h.session.key(SessionKey::console);break;case XKB_KEY_F6:h.session.key(SessionKey::cycle);break;case XKB_KEY_Escape:h.session.key(SessionKey::escape);break;case XKB_KEY_Tab:h.session.key(mod(XKB_MOD_NAME_SHIFT)?SessionKey::previous:SessionKey::next);break;case XKB_KEY_ISO_Left_Tab:case XKB_KEY_Up:h.session.key(SessionKey::previous);break;case XKB_KEY_Down:h.session.key(SessionKey::next);break;case XKB_KEY_Return:case XKB_KEY_KP_Enter:h.session.key(SessionKey::activate);break;case XKB_KEY_y:case XKB_KEY_Y:h.session.key(SessionKey::yes);break;case XKB_KEY_n:case XKB_KEY_N:h.session.key(SessionKey::no);break;default:break;}
+        switch(sym){case XKB_KEY_F1:h.session.key(SessionKey::menu);break;case XKB_KEY_F2:h.session.key(SessionKey::resources);break;case XKB_KEY_F3:h.session.key(SessionKey::research);break;case XKB_KEY_F4:h.session.key(SessionKey::console);break;case XKB_KEY_F6:h.session.key(SessionKey::cycle);break;case XKB_KEY_Escape:h.session.key(SessionKey::escape);break;case XKB_KEY_Tab:h.session.key(mod(XKB_MOD_NAME_SHIFT)?SessionKey::previous:SessionKey::next);break;case XKB_KEY_ISO_Left_Tab:case XKB_KEY_Up:h.session.key(SessionKey::previous);break;case XKB_KEY_Down:h.session.key(SessionKey::next);break;case XKB_KEY_Return:case XKB_KEY_KP_Enter:h.session.key(SessionKey::activate);break;case XKB_KEY_y:case XKB_KEY_Y:h.session.key(SessionKey::yes);break;case XKB_KEY_n:case XKB_KEY_N:h.session.key(SessionKey::no);break;default:break;}h.handle_request();
     });}
     static constexpr wl_registry_listener registry_listener{global,remove};
     static constexpr xdg_wm_base_listener shell_listener{ping};
@@ -114,14 +141,25 @@ class Host {
         frame=wl_surface_frame(surface);if(!frame)throw std::runtime_error("frame callback creation failed");wl_callback_add_listener(frame,&frame_listener,this);b.busy=true;frame_pending=true;wl_surface_commit(surface);++submitted;
     }
 public:
-    explicit Host(bool sm,bool full):smoke(sm),fullscreen(full){}
+    explicit Host(bool sm,bool full,bool native):smoke(sm),fullscreen(full),native_seat(native){}
     ~Host(){if(frame)wl_callback_destroy(frame);if(pointer)wl_pointer_destroy(pointer);if(keyboard)wl_keyboard_destroy(keyboard);if(seat)wl_seat_destroy(seat);if(top)xdg_toplevel_destroy(top);if(xsurface)xdg_surface_destroy(xsurface);if(surface)wl_surface_destroy(surface);if(cursor_surface)wl_surface_destroy(cursor_surface);cursor_buffer.reset();for(auto& b:buffers)b.reset();if(shell)xdg_wm_base_destroy(shell);if(shm)wl_shm_destroy(shm);if(compositor)wl_compositor_destroy(compositor);if(registry)wl_registry_destroy(registry);if(display)wl_display_disconnect(display);if(keys)xkb_state_unref(keys);if(keymap)xkb_keymap_unref(keymap);if(context)xkb_context_unref(context);}
     int run(){context=xkb_context_new(XKB_CONTEXT_NO_FLAGS);if(!context)throw std::runtime_error("xkb context failed");display=wl_display_connect(nullptr);if(!display)throw std::runtime_error("no Wayland compositor; check WAYLAND_DISPLAY and XDG_RUNTIME_DIR");registry=wl_display_get_registry(display);wl_registry_add_listener(registry,&registry_listener,this);if(wl_display_roundtrip(display)<0||failed||!compositor||!shm||!shell)throw std::runtime_error("Wayland globals unavailable");surface=wl_compositor_create_surface(compositor);xsurface=xdg_wm_base_get_xdg_surface(shell,surface);xdg_surface_add_listener(xsurface,&surface_listener,this);top=xdg_surface_get_toplevel(xsurface);xdg_toplevel_add_listener(top,&top_listener,this);xdg_toplevel_set_title(top,"SIS-GRAPH / Native Wayland");xdg_toplevel_set_app_id(top,"org.sis.comos.graph");xdg_toplevel_set_min_size(top,288,198);xdg_toplevel_set_max_size(top,max_dimension,max_dimension);if(fullscreen)xdg_toplevel_set_fullscreen(top,nullptr);wl_surface_commit(surface);
-        const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(15);unsigned requests=0;
-        while(running){if(wl_display_dispatch_pending(display)<0)throw std::runtime_error("Wayland dispatch failed");if(!running)break;draw();if(requests!=session.requests()){requests=session.requests();std::cout<<session.status()<<" (not executed)\n"<<std::flush;}
+        const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(15);
+        while(running){if(wl_display_dispatch_pending(display)<0)throw std::runtime_error("Wayland dispatch failed");if(!running)break;draw();
             while(wl_display_prepare_read(display)!=0){if(wl_display_dispatch_pending(display)<0)throw std::runtime_error("Wayland dispatch failed");}if(!running){wl_display_cancel_read(display);break;}const int flushed=wl_display_flush(display);if(flushed<0&&errno!=EAGAIN){wl_display_cancel_read(display);throw std::runtime_error("Wayland flush failed");}pollfd pfd{wl_display_get_fd(display),static_cast<short>(POLLIN|(flushed<0?POLLOUT:0)),0};const int n=poll(&pfd,1,smoke?100:-1);if(n>0&&(pfd.revents&POLLIN)){if(wl_display_read_events(display)<0)throw std::runtime_error("Wayland read failed");}else wl_display_cancel_read(display);if((n<0&&errno!=EINTR)||(pfd.revents&(POLLERR|POLLHUP|POLLNVAL)))throw std::runtime_error("Wayland connection lost");if(smoke&&std::chrono::steady_clock::now()>deadline)throw std::runtime_error("Wayland smoke timed out waiting for frame");}
-        if(failed)throw std::runtime_error(failure.empty()?"Wayland callback failed":failure);std::cout<<"Wayland frames submitted="<<submitted<<" completed="<<completed<<'\n';return smoke&&completed==0?1:0;
+        if(failed)throw std::runtime_error(failure.empty()?"Wayland callback failed":failure);std::cout<<"Wayland frames submitted="<<submitted<<" completed="<<completed<<'\n';return smoke&&completed==0?1:exit_code;
     }
 };
 }
-int main(int argc,char** argv){bool smoke=false,fullscreen=false;for(int i=1;i<argc;++i){std::string a=argv[i];if(a=="--smoke")smoke=true;else if(a=="--fullscreen")fullscreen=true;else if(a!="--desktop"){std::cerr<<"usage: sis-graph-wayland [--desktop] [--fullscreen] [--smoke]\n";return 2;}}try{Host h(smoke,fullscreen);return h.run();}catch(const std::exception& e){std::cerr<<"sis-graph-wayland: "<<e.what()<<'\n';return 1;}}
+int main(int argc,char** argv){
+    bool smoke=false,fullscreen=false,native=false;
+    for(int i=1;i<argc;++i){std::string a=argv[i];if(a=="--smoke")smoke=true;else if(a=="--fullscreen")fullscreen=true;else if(a=="--comos-seat")native=true;else if(a!="--desktop"){std::cerr<<"usage: sis-graph-wayland [--desktop] [--fullscreen] [--smoke] [--comos-seat]\n";return 2;}}
+    if(native){
+#ifndef SIS_GRAPH_NATIVE_SEAT
+        std::cerr<<"COMOS seat contract disabled in host build\n";return 2;
+#else
+        if(smoke||getuid()!=1000||geteuid()!=1000){std::cerr<<"COMOS seat requires dedicated UID 1000 and interactive mode\n";return 2;}
+#endif
+    }
+    try{Host h(smoke,fullscreen,native);return h.run();}catch(const std::exception& e){std::cerr<<"sis-graph-wayland: "<<e.what()<<'\n';return 1;}
+}

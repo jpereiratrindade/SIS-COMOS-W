@@ -18,9 +18,9 @@ struct Rect {
 };
 enum class Focus : std::uint8_t { resources, research, terminal };
 enum class Overlay : std::uint8_t { none, menu, confirm };
-enum class Operation : std::uint8_t { inspect_system, inspect_display, return_console, restart_workspace };
+enum class Operation : std::uint8_t { inspect_system, inspect_display, return_console, restart_workspace, reboot_system, power_off };
 enum class Target : std::uint8_t { none, toggle_menu, resources, research, terminal,
-    menu_0, menu_1, menu_2, menu_3, confirm_yes, confirm_no };
+    menu_0, menu_1, menu_2, menu_3, menu_4, menu_5, confirm_yes, confirm_no };
 struct State {
     Size size{};
     Focus focus{Focus::research};
@@ -32,7 +32,7 @@ struct State {
 };
 struct Layout {
     Rect menu_button, resources, research, terminal, overlay;
-    std::array<Rect,4> menu_items{};
+    std::array<Rect,6> menu_items{};
     Rect yes, no;
 };
 enum class Key : std::uint8_t { menu, escape, next, previous, activate, yes, no };
@@ -55,8 +55,9 @@ struct Transition {
 [[nodiscard]] bool invariant(const State& s) noexcept;
 [[nodiscard]] Transition reduce(const State& s, const Event& event) noexcept;
 [[nodiscard]] std::string_view name(Operation op) noexcept;
+[[nodiscard]] std::string_view operation_label(Operation op) noexcept;
 [[nodiscard]] std::string_view name(Focus focus) noexcept;
 [[nodiscard]] std::string_view name(Overlay overlay) noexcept;
-inline constexpr std::array<Operation,4> operations{Operation::inspect_system,
-    Operation::inspect_display, Operation::return_console, Operation::restart_workspace};
+inline constexpr std::array<Operation,6> operations{Operation::inspect_system,
+    Operation::inspect_display, Operation::return_console, Operation::restart_workspace, Operation::reboot_system, Operation::power_off};
 } // namespace sis::graph

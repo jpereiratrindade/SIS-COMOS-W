@@ -40,7 +40,7 @@ Scene desktop_scene(const Desktop& d,const State& state,std::string_view status)
  if(g.menu_button.w){rect(s,px(g.menu_button),state.overlay==Overlay::menu?accent:edge);text(s,px(g.menu_button),"System",ink,2);text(s,{144,0,s.width-144,22},"SIS Window System",white,2);}
  text(s,{0,22,s.width,22},"F2 RESOURCES / F3 RESEARCH / F4 CONSOLE / F6 CYCLE",white,1);
  for(std::size_t i=0;i<d.stack.size();++i)title_window(s,d.stack[i],i+1==d.stack.size(),status);
- if(state.overlay==Overlay::menu){rect(s,px(g.overlay),dark);for(std::size_t i=0;i<operations.size();++i){auto r=px(g.menu_items[i]);rect(s,r,i==state.menu_index?accent:dark);text(s,r,name(operations[i]),i==state.menu_index?ink:white,2);}}
- if(state.overlay==Overlay::confirm){rectangle(s,0,0,s.width,s.height,{0,0,0,100});rect(s,px(g.overlay),white);text(s,px({g.overlay.x,g.overlay.y,g.overlay.w,1}),"CONFIRM REQUEST?",ink,2);text(s,px({g.overlay.x,g.overlay.y+1,g.overlay.w,1}),name(*state.pending),ink,2);rect(s,px(g.yes),accent);rect(s,px(g.no),inactive);text(s,px(g.yes),"YES",ink,2);text(s,px(g.no),"NO",ink,2);}
+ if(state.overlay==Overlay::menu){rect(s,px(g.overlay),dark);for(std::size_t i=0;i<operations.size();++i){auto r=px(g.menu_items[i]);rect(s,r,i==state.menu_index?accent:dark);text(s,r,operation_label(operations[i]),i==state.menu_index?ink:white,2);}}
+ if(state.overlay==Overlay::confirm){rectangle(s,0,0,s.width,s.height,{0,0,0,100});rect(s,px(g.overlay),white);text(s,px({g.overlay.x,g.overlay.y,g.overlay.w,1}),"Confirm operation?",ink,2);text(s,px({g.overlay.x,g.overlay.y+1,g.overlay.w,1}),operation_label(*state.pending),ink,2);rect(s,px(g.yes),accent);rect(s,px(g.no),inactive);text(s,px(g.yes),"Yes",ink,2);text(s,px(g.no),"No",ink,2);}
  validate(s);return s;}
 }

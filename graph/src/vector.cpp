@@ -100,8 +100,8 @@ Scene workspace(const State& state,int w,int h,std::string_view status){dimensio
  if(g.research.h>2)text_in(s,{g.research.x,g.research.y+2,g.research.w,1},"CPU / QT-FREE",muted);
  if(g.research.h>=7&&g.research.w>=16){const double x=g.research.x*cell_width+20,y=(g.research.y+3)*cell_height+5;rectangle(s,x,y,95,58,accent);circle(s,x+90,y+40,30,{31,108,92,160});}
  if(g.terminal.h>1)text_in(s,{g.terminal.x,g.terminal.y+1,g.terminal.w,1},status.empty()?"F1 MENU / TAB FOCUS":status,ink);
- if(state.overlay==Overlay::menu){box(s,g.overlay,dark);for(std::size_t i=0;i<operations.size();++i){const auto r=g.menu_items[i];box(s,r,state.menu_index==i?accent:dark);text_in(s,r,name(operations[i]),state.menu_index==i?ink:white);}}
- if(state.overlay==Overlay::confirm){rectangle(s,0,0,w,h,{0,0,0,100});box(s,g.overlay,panel);text_in(s,{g.overlay.x,g.overlay.y,g.overlay.w,1},"CONFIRM REQUEST?",ink);text_in(s,{g.overlay.x,g.overlay.y+1,g.overlay.w,1},name(*state.pending),ink);box(s,g.yes,accent);box(s,g.no,edge);text_in(s,g.yes,"YES",ink);text_in(s,g.no,"NO",ink);}
+ if(state.overlay==Overlay::menu){box(s,g.overlay,dark);for(std::size_t i=0;i<operations.size();++i){const auto r=g.menu_items[i];box(s,r,state.menu_index==i?accent:dark);text_in(s,r,operation_label(operations[i]),state.menu_index==i?ink:white);}}
+ if(state.overlay==Overlay::confirm){rectangle(s,0,0,w,h,{0,0,0,100});box(s,g.overlay,panel);text_in(s,{g.overlay.x,g.overlay.y,g.overlay.w,1},"Confirm operation?",ink);text_in(s,{g.overlay.x,g.overlay.y+1,g.overlay.w,1},operation_label(*state.pending),ink);box(s,g.yes,accent);box(s,g.no,edge);text_in(s,g.yes,"Yes",ink);text_in(s,g.no,"No",ink);}
  validate(s);return s;
 }
 Image rasterize(const Scene& s,unsigned samples){validate(s);if(samples!=1&&samples!=4)throw std::invalid_argument("samples must be 1 or 4");Image img{s.width,s.height,std::vector<Color>(static_cast<std::size_t>(s.width)*static_cast<std::size_t>(s.height),white)};

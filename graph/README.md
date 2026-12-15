@@ -65,11 +65,38 @@ ctest --test-dir /tmp/comos-graph-wayland --output-on-failure
 /tmp/comos-graph-wayland/sis-graph-wayland --desktop
 ```
 
-F1 menu, F2/F3/F4 open internal windows, F6 cycle, Ctrl+Q close. Requests are
-logged only; no operational authority is added. The smoke test requires a
+F1 menu, F2/F3/F4 open internal windows, F6 cycle, Ctrl+Q close. Host operations
+are restricted as described below. The smoke test requires a
 running Wayland compositor and waits for one frame callback (not an input test).
 Full-screen is optional. Integer/fractional output scaling, cursor themes,
 seat hotplug, native image integration and physical validation remain pending.
 The new controller has a headless regression test; the Wayland adapter itself
 requires compilation against the official headers and a compositor smoke test.
 Do not tag alpha.5 or write a USB image before these gates.
+
+## System operations and native seat contract
+
+System now exposes six operations, with distinct confirmations for exit to
+console, workspace restart, computer reboot and poweroff. A confirmation only
+emits a typed request; Escape, lost focus, resize or No cancel it. Enter never
+implicitly confirms. Mouse and Y/N use the same reducer. There is no shell
+execution, sudo, D-Bus power command or direct reboot syscall in SIS-GRAPH.
+
+Default Wayland host build: system information uses uname; display information
+reports current logical surface dimensions (not physical monitor resolution).
+Restart workspace resets the local model/windows, not the process; exit to
+console closes the client, returning to its launching shell if foreground.
+Reboot and poweroff are blocked, including after confirmation. The X11 adapter
+remains request-only. The console pane is not yet a terminal emulator.
+
+Native build option `SIS_GRAPH_NATIVE_SEAT=ON` enables explicit `--comos-seat`
+for the dedicated UID 1000, excluding smoke mode. The program returns the
+existing COMOS lifecycle codes 40 (restart workspace), 41 (console), 42 (reboot),
+43 (poweroff). Only the trusted root supervisor may interpret these statuses;
+the option and UID are not authentication or an authority boundary. Never run
+this under a generic host supervisor that interprets these codes as power actions.
+Native integration must ensure cleanup, storage sync and normal init shutdown,
+including compositor lifecycle and loss of the Wayland connection. This patch
+neither installs nor modifies that supervisor or the boot profile. Exit code
+mapping is tested independently; native power operations require QEMU and
+physical validation before use. A host build rejects `--comos-seat`.
