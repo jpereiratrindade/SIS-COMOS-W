@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "sis/graph/vector.hpp"
+#include "sis/graph/typography.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -50,8 +51,7 @@ void append_rect(std::vector<Segment>& p,double x,double y,double w,double h){p.
 void box(Scene& s,Rect r,Color col){rectangle(s,r.x*cell_width,r.y*cell_height,r.w*cell_width,r.h*cell_height,col);}
 void text_in(Scene& s,Rect r,std::string_view text,Color col){
  if(r.w<1||r.h<1)return;
- const auto limit=static_cast<std::size_t>(std::max(0,(r.w*cell_width-12)/12));
- label(s,r.x*cell_width+6,r.y*cell_height+4,2,text.substr(0,limit),col);
+ label_fit(s,r.x*cell_width+6,r.y*cell_height+2,2,text,col,std::max(0,r.w*cell_width-12));
 }
 void pane(Scene& s,Rect r,Focus f,const State& state,std::string_view title){
  box(s,r,edge);rectangle(s,r.x*cell_width+1,r.y*cell_height+1,r.w*cell_width-2,r.h*cell_height-2,panel);
@@ -82,6 +82,11 @@ void validate(const Scene& s){dimension(s.width,s.height);if(s.paths.size()>max_
 void rectangle(Scene& s,double x,double y,double w,double h,Color col){if(w<=0||h<=0)return;Path p{col,{}};append_rect(p.segments,x,y,w,h);s.paths.push_back(std::move(p));}
 void circle(Scene& s,double x,double y,double r,Color col){if(r<=0)return;const double k=r*0.5522847498307936;s.paths.push_back({col,{m(x+r,y),c({x+r,y+k},{x+k,y+r},{x,y+r}),c({x-k,y+r},{x-r,y+k},{x-r,y}),c({x-r,y-k},{x-k,y-r},{x,y-r}),c({x+k,y-r},{x+r,y-k},{x+r,y}),z()}});}
 void label(Scene& s,double x,double y,double scale,std::string_view text,Color col){if(scale<=0||!std::isfinite(scale)||text.size()>256)throw std::invalid_argument("invalid label");Path p{col,{}};for(char ch:text){auto g=glyph(ch);for(std::size_t j=0;j<7;++j)for(unsigned i=0;i<5;++i)if(g[j]&(1U<<(4-i)))append_rect(p.segments,x+i*scale,y+static_cast<double>(j)*scale,scale,scale);x+=6*scale;}if(!p.segments.empty())s.paths.push_back(std::move(p));}
+void label_fit(Scene& s,double x,double y,double scale,std::string_view text,Color col,double width){
+ if(scale<=0||!std::isfinite(scale)||scale>28||!std::isfinite(width)||width<0||width>16384)throw std::invalid_argument("invalid fitted label");
+ if(outline_typography_enabled()){(void)outline_label(s,x,y,scale==1?12:9*scale,text,col,width);return;}
+ const auto n=static_cast<std::size_t>(std::min(256.0,std::floor(width/(6*scale))));label(s,x,y,scale,text.substr(0,n),col);
+}
 Size cells(int w,int h) noexcept{return {std::clamp(w/cell_width,1,4096),std::clamp(h/cell_height,1,4096)};}
 Point pointer_cell(int x,int y) noexcept{return {x<0?-1:x/cell_width,y<0?-1:y/cell_height};}
 Scene workspace(const State& state,int w,int h,std::string_view status){dimension(w,h);if(state.size!=cells(w,h)||!invariant(state))throw std::invalid_argument("viewport mismatch");Scene s{w,h,{}};rectangle(s,0,0,w,h,paper);const auto g=layout(state);
@@ -99,9 +104,16 @@ Scene workspace(const State& state,int w,int h,std::string_view status){dimensio
  if(state.overlay==Overlay::confirm){rectangle(s,0,0,w,h,{0,0,0,100});box(s,g.overlay,panel);text_in(s,{g.overlay.x,g.overlay.y,g.overlay.w,1},"CONFIRM REQUEST?",ink);text_in(s,{g.overlay.x,g.overlay.y+1,g.overlay.w,1},name(*state.pending),ink);box(s,g.yes,accent);box(s,g.no,edge);text_in(s,g.yes,"YES",ink);text_in(s,g.no,"NO",ink);}
  validate(s);return s;
 }
-Image rasterize(const Scene& s){validate(s);Image img{s.width,s.height,std::vector<Color>(static_cast<std::size_t>(s.width)*static_cast<std::size_t>(s.height),white)};
- for(const auto& p:s.paths){if(p.color.a==0)continue;const auto edges=edges_for(p);if(edges.empty())continue;double ymin=16384,ymax=-16384;for(auto e:edges){ymin=std::min({ymin,e.a.y,e.b.y});ymax=std::max({ymax,e.a.y,e.b.y});}const int lo=std::clamp(static_cast<int>(std::ceil(ymin-.5)),0,s.height),hi=std::clamp(static_cast<int>(std::ceil(ymax-.5)),0,s.height);
- std::vector<double> xs;xs.reserve(edges.size());for(int y=lo;y<hi;++y){xs.clear();const double sy=y+.5;for(auto e:edges){if((e.a.y<=sy&&sy<e.b.y)||(e.b.y<=sy&&sy<e.a.y))xs.push_back(e.a.x+(sy-e.a.y)*(e.b.x-e.a.x)/(e.b.y-e.a.y));}std::sort(xs.begin(),xs.end());for(std::size_t i=1;i<xs.size();i+=2){const int a=std::clamp(static_cast<int>(std::ceil(xs[i-1]-.5)),0,s.width),b=std::clamp(static_cast<int>(std::ceil(xs[i]-.5)),0,s.width);for(int x=a;x<b;++x)blend(img.pixels[static_cast<std::size_t>(y)*static_cast<std::size_t>(s.width)+static_cast<std::size_t>(x)],p.color);}}}
+Image rasterize(const Scene& s,unsigned samples){validate(s);if(samples!=1&&samples!=4)throw std::invalid_argument("samples must be 1 or 4");Image img{s.width,s.height,std::vector<Color>(static_cast<std::size_t>(s.width)*static_cast<std::size_t>(s.height),white)};
+ const int n=static_cast<int>(samples), full=n*n;
+ // Sample coverage of a path before blending once; no repeated alpha blending
+ // on individual subpixels. Memory remains proportional to a single scanline.
+ std::vector<int> partial(static_cast<std::size_t>(s.width)+1), delta(partial.size());
+ for(const auto& p:s.paths){if(p.color.a==0)continue;const auto edges=edges_for(p);if(edges.empty())continue;double ymin=16384,ymax=-16384;for(auto e:edges){ymin=std::min({ymin,e.a.y,e.b.y});ymax=std::max({ymax,e.a.y,e.b.y});}const int lo=std::clamp(static_cast<int>(std::floor(ymin)),0,s.height),hi=std::clamp(static_cast<int>(std::ceil(ymax)),0,s.height);
+ std::vector<double> xs;xs.reserve(edges.size());for(int y=lo;y<hi;++y){int left=s.width,right=0;std::fill(partial.begin(),partial.end(),0);std::fill(delta.begin(),delta.end(),0);
+ for(int sub=0;sub<n;++sub){xs.clear();const double sy=y+(sub+.5)/n;for(auto e:edges){if((e.a.y<=sy&&sy<e.b.y)||(e.b.y<=sy&&sy<e.a.y))xs.push_back(e.a.x+(sy-e.a.y)*(e.b.x-e.a.x)/(e.b.y-e.a.y));}std::sort(xs.begin(),xs.end());
+ for(std::size_t i=1;i<xs.size();i+=2){const int a=std::clamp(static_cast<int>(std::ceil(xs[i-1]*n-.5)),0,s.width*n),b=std::clamp(static_cast<int>(std::ceil(xs[i]*n-.5)),0,s.width*n);if(a>=b)continue;const int x0=a/n,x1=(b-1)/n;left=std::min(left,x0);right=std::max(right,x1+1);if(x0==x1){partial[static_cast<std::size_t>(x0)]+=b-a;continue;}partial[static_cast<std::size_t>(x0)]+=n-a%n;partial[static_cast<std::size_t>(x1)]+=b-x1*n;delta[static_cast<std::size_t>(x0+1)]+=n;delta[static_cast<std::size_t>(x1)]-=n;}}
+ int run=0;for(int x=left;x<right;++x){const auto ix=static_cast<std::size_t>(x);run+=delta[ix];const int coverage=partial[ix]+run;if(coverage==0)continue;auto color=p.color;color.a=static_cast<std::uint8_t>((static_cast<int>(color.a)*coverage+full/2)/full);blend(img.pixels[static_cast<std::size_t>(y)*static_cast<std::size_t>(s.width)+ix],color);}}}
  return img;
 }
 void write_ppm(std::ostream& o,const Image& i){dimension(i.width,i.height);if(i.pixels.size()!=static_cast<std::size_t>(i.width)*static_cast<std::size_t>(i.height))throw std::invalid_argument("invalid image");o<<"P6\n"<<i.width<<' '<<i.height<<"\n255\n";for(auto p:i.pixels){const char bytes[]{static_cast<char>(p.r),static_cast<char>(p.g),static_cast<char>(p.b)};o.write(bytes,3);}if(!o)throw std::runtime_error("PPM write failed");}

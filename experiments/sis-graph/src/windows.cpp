@@ -13,14 +13,14 @@ auto find(Desktop& d,WindowId id){return std::find_if(d.stack.begin(),d.stack.en
 Rect close_box(Rect r){const int h=std::min(window_title,r.h),w=std::min(24,r.w);return {r.x+r.w-w,r.y,w,h};}
 Rect max_box(Rect r){const auto c=close_box(r);const int w=std::min(24,r.w-c.w);return {c.x-w,r.y,w,c.h};}
 Rect resize_box(Rect r){return {r.x+std::max(0,r.w-14),r.y+std::max(0,r.h-14),std::min(14,r.w),std::min(14,r.h)};}
-std::string_view title(WindowKind k){switch(k){case WindowKind::resources:return "RESOURCES";case WindowKind::research:return "RESEARCH";case WindowKind::console:return "CONSOLE / REQUESTS";}return "WINDOW";}
+std::string_view title(WindowKind k){switch(k){case WindowKind::resources:return "Resources";case WindowKind::research:return "Research";case WindowKind::console:return "Console / Requests";}return "WINDOW";}
 void rect(Scene& s,Rect r,Color c){rectangle(s,r.x,r.y,r.w,r.h,c);}
-void text(Scene& s,Rect r,std::string_view v,Color c,int scale=1){if(r.h<7*scale+4||r.w<6*scale+6)return;const auto n=static_cast<std::size_t>((r.w-6)/(6*scale));label(s,r.x+3,r.y+3,scale,v.substr(0,n),c);}
+void text(Scene& s,Rect r,std::string_view v,Color c,int scale=1){if(r.h<7*scale+4||r.w<6*scale+6)return;label_fit(s,r.x+3,r.y+2,scale,v,c,r.w-6);}
 void title_window(Scene& s,const SurfaceWindow& w,bool active,std::string_view status){const auto r=w.frame;rect(s,r,edge);rect(s,{r.x+1,r.y+1,r.w-2,r.h-2},{249,250,245});const int h=std::min(window_title,r.h);rect(s,{r.x,r.y,r.w,h},active?dark:inactive);const auto c=close_box(r),m=max_box(r);text(s,{r.x+3,r.y+3,std::max(0,m.x-r.x-3),h-3},title(w.kind),active?white:ink,2);rect(s,c,active?edge:accent);text(s,c,"X",ink,2);rect(s,m,accent);text(s,m,w.restore?"-":"O",ink,2);
  const auto line=[&](int i,std::string_view v){const int y=r.y+h+6+i*18;if(y+16<r.y+r.h-14)text(s,{r.x+8,y,std::max(0,r.w-16),16},v,ink,1);};
- if(w.kind==WindowKind::resources){line(0,"/LOCAL");line(1,"/LOCAL/DISPLAY");line(2,"/LOCAL/CPU");line(3,"/DEV");line(4,"/SIS");}
- if(w.kind==WindowKind::research){line(0,"SIS VECTOR DISPLAY LIST");line(1,"INDEPENDENT INTERNAL SURFACE");if(r.w>=150&&r.h>=140){rectangle(s,r.x+12,r.y+h+52,68,42,accent);circle(s,r.x+78,r.y+h+75,20,{31,108,92,160});}}
- if(w.kind==WindowKind::console){line(0,"REQUESTS ONLY / NO AUTHORITY");line(1,status.empty()?"F1 SYSTEM / F2 F3 F4 OPEN":status);}
+ if(w.kind==WindowKind::resources){line(0,"/local");line(1,"/local/display");line(2,"/local/cpu");line(3,"/dev");line(4,"/sis");}
+ if(w.kind==WindowKind::research){line(0,"SIS vector display list");line(1,"Representação vetorial · Informação");if(r.w>=150&&r.h>=140){rectangle(s,r.x+12,r.y+h+52,68,42,accent);circle(s,r.x+78,r.y+h+75,20,{31,108,92,160});}}
+ if(w.kind==WindowKind::console){line(0,"Requests only / no authority");line(1,status.empty()?"F1 SYSTEM / F2 F3 F4 OPEN":status);}
  if(!w.restore)rect(s,resize_box(r),edge);
 }
 int delta(int a,int b){return static_cast<int>(std::clamp(static_cast<long long>(a)-b,-8192LL,8192LL));}
@@ -37,7 +37,7 @@ void desktop_motion(Desktop& d,Point p){if(!d.grab)return;const auto g=*d.grab;a
 void desktop_up(Desktop& d,Point p){if(!d.grab)return;const auto g=*d.grab;desktop_motion(d,p);d.grab.reset();auto& w=d.stack.back();if(g.kind==GrabKind::close&&close_box(w.frame).contains(p)){window_close(d,g.id);return;}if(g.kind==GrabKind::maximize&&max_box(w.frame).contains(p)){if(w.restore){w.frame=*w.restore;w.restore.reset();}else{w.restore=w.frame;w.frame=area(d.extent);}}}
 void desktop_cancel(Desktop& d){d.grab.reset();}
 Scene desktop_scene(const Desktop& d,const State& state,std::string_view status){if(!desktop_invariant(d)||state.size!=cells(d.extent.w,d.extent.h)||!invariant(state))throw std::invalid_argument("desktop mismatch");Scene s{d.extent.w,d.extent.h,{}};rectangle(s,0,0,s.width,s.height,bg);rectangle(s,0,0,s.width,desktop_bar,dark);const auto g=layout(state);const auto px=[](Rect r){return Rect{r.x*cell_width,r.y*cell_height,r.w*cell_width,r.h*cell_height};};
- if(g.menu_button.w){rect(s,px(g.menu_button),state.overlay==Overlay::menu?accent:edge);text(s,px(g.menu_button),"SYSTEM",ink,2);text(s,{144,0,s.width-144,22},"SIS WINDOW SYSTEM",white,2);}
+ if(g.menu_button.w){rect(s,px(g.menu_button),state.overlay==Overlay::menu?accent:edge);text(s,px(g.menu_button),"System",ink,2);text(s,{144,0,s.width-144,22},"SIS Window System",white,2);}
  text(s,{0,22,s.width,22},"F2 RESOURCES / F3 RESEARCH / F4 CONSOLE / F6 CYCLE",white,1);
  for(std::size_t i=0;i<d.stack.size();++i)title_window(s,d.stack[i],i+1==d.stack.size(),status);
  if(state.overlay==Overlay::menu){rect(s,px(g.overlay),dark);for(std::size_t i=0;i<operations.size();++i){auto r=px(g.menu_items[i]);rect(s,r,i==state.menu_index?accent:dark);text(s,r,name(operations[i]),i==state.menu_index?ink:white,2);}}

@@ -13,7 +13,8 @@ m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
 with tempfile.TemporaryDirectory() as temp:
     out = pathlib.Path(temp)
-    subprocess.run([sys.argv[1], str(out), 'menu'], check=True)
+    mode = sys.argv[2] if len(sys.argv) > 2 else 'menu'
+    subprocess.run([sys.argv[1], str(out), mode], check=True)
     scene = m.load_scene(out / 'workspace.json')
     m.export(scene, out)
     assert (out / 'cairo.pdf').read_bytes().startswith(b'%PDF-')
@@ -23,7 +24,9 @@ with tempfile.TemporaryDirectory() as temp:
     # Compare flat interior pixels, not antialiased edges. Cairo and SIS have different AA.
     ppm = (out / 'workspace.ppm').read_bytes().split(b'\n', 3)[3]
     data = png.get_data()
-    for x, y in [(140, 10), (300, 100), (500, 400), (5, 20)]:
+    # Choose guaranteed flat regions, away from font-dependent glyph edges.
+    samples = [(140, 10), (300, 100), (700, 400), (5, 20)] if mode == 'menu' else [(900, 40), (900, 400), (780, 420), (740, 420), (850, 445)]
+    for x, y in samples:
         offset = y * png.get_stride() + x * 4
         p = int.from_bytes(data[offset:offset+4], sys.byteorder)
         rgb = ((p >> 16) & 255, (p >> 8) & 255, p & 255)

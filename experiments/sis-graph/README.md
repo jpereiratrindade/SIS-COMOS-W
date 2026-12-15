@@ -108,3 +108,54 @@ The external window is still provided by X11/XWayland; this is NOT an X11
 window manager or Wayland compositor for independent clients. No changes to
 COMOS Foundation, Buildroot or the Qt implementation. Typography is still
 the alpha.2 geometric alphabet; FreeType/HarfBuzz and antialiasing are pending.
+
+## v0.1.0-alpha.4 — Vector typography and coverage rasterization
+
+The internal window system is preserved. Typography now shapes a bounded UTF-8
+horizontal run with HarfBuzz >= 7.0 and converts OpenType outlines directly into
+SIS Display List paths, using move/line/cubic/close operations. HarfBuzz supplies
+quadratic-to-cubic conversion. The scene remains passive; no font file is loaded
+from a serialized scene. Rendering and exports do not require font files once
+paths have been produced. The original geometric alphabet is kept as an
+explicit dependency-free recovery build, not an automatic fallback.
+
+The CPU rasterizer defaults to 4x4 coverage samples per pixel, with bounded
+scanline storage and one alpha blend per path per pixel. `rasterize(scene,1)`
+retains the single-sample comparison mode. No GPU, Qt or Cairo is required for
+native window rendering. Cairo remains the external export reference.
+
+Fedora: `sudo dnf install harfbuzz-devel dejavu-sans-fonts` (X11 and PyCairo
+requirements from alpha.2 still apply). `SIS_GRAPH_TYPOGRAPHY=ON` is the default;
+missing development dependencies fail configuration. Use
+`-DSIS_GRAPH_TYPOGRAPHY=OFF` for the explicit recovery build.
+The default font is DejaVu Sans in common Linux locations. To select a local
+outline font, set `SIS_GRAPH_FONT` to its full path before running an executable;
+for example `export SIS_GRAPH_FONT="$(fc-match -f '%{file}' 'DejaVu Sans')"`.
+The environment is trusted local configuration, never an input from a scene.
+
+```sh
+cmake -S experiments/sis-graph -B /tmp/sis-graph-alpha4-build \
+  -DSIS_GRAPH_CXX26=ON -DSIS_GRAPH_TYPOGRAPHY=ON -DCMAKE_BUILD_TYPE=Release
+cmake --build /tmp/sis-graph-alpha4-build -j"$(nproc)"
+ctest --test-dir /tmp/sis-graph-alpha4-build --output-on-failure
+/tmp/sis-graph-alpha4-build/sis-graph-window --desktop
+/tmp/sis-graph-alpha4-build/sis-graph-export /tmp/sis-graph-alpha4-out typography
+python3 -B experiments/sis-graph/tools/cairo_export.py \
+  /tmp/sis-graph-alpha4-out/workspace.json /tmp/sis-graph-alpha4-out
+```
+
+Expect 26 tests with HarfBuzz, Xvfb and PyCairo, 22 in the recovery build with
+Xvfb and PyCairo. The suite includes partial coverage and alpha tests, UTF-8
+validation, width-bounded clusters, deterministic scene replay and export
+comparisons on flat pixels. The `desktop`, `desktop-menu` and `typography`
+export modes are added. Existing export modes and schema v1 remain available.
+
+Scope: horizontal runs, one configured outline font, no full Unicode bidi
+paragraph layout, fallback font chain, hinting, color emoji, editing, semantic
+text extraction from outline-only PDF, or font embedding. Even-odd contours are
+retained from v1; complex overlapping outlines may differ from native font
+renderers. DPI policy, clipping of arbitrary font vertical extents, full
+compositor, dirty regions, native Wayland and COMOS integration remain pending.
+FreeType and Fontconfig library APIs are not linked in this increment: HarfBuzz
+provides the outline geometry and local font selection is explicit. This is a
+production-direction incremental alpha, not a separate experiment.
