@@ -1,0 +1,60 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+# Installed only in the native Graph profile, invoked by BusyBox init on tty1.
+set -eu
+[ "$(id -u)" = 0 ] && [ "$(cat /proc/1/comm)" = init ] || exit 1
+. /usr/lib/comos/storage.sh
+fallback() { chvt 2 || :; }
+mode=$(comos_cmdline_get comos.seat 2>/dev/null || printf normal)
+case "$mode" in console) fallback; exit 0;; normal|'') :;; *) fallback; exit 1;; esac
+case "$(comos_read_kv /run/comos/storage.state STATE || printf UNAVAILABLE)" in READY|VOLATILE) :;; *) fallback; exit 1;; esac
+mountpoint -q /data || { fallback; exit 1; }
+[ -d /data/workstation ] && [ ! -L /data/workstation ] && [ "$(stat -c '%u:%g:%a' /data/workstation)" = 1000:1000:700 ] || { fallback; exit 1; }
+mkdir -p /run/comos-w
+chmod 0755 /run/comos-w
+exec 9>/run/comos-w/seat.lock
+flock -n 9 || exit 1
+# Only this root-owned launcher may manage the dedicated seat lifetime.
+spid=''
+finish() {
+    /usr/sbin/comos-seat-cleanup || echo 'GRAPH: seat cleanup failed' >&2
+    if [ -n "$spid" ]; then kill "$spid" 2>/dev/null || :; wait "$spid" || :; fi
+    fallback
+}
+trap finish EXIT
+trap 'exit 1' INT TERM HUP
+# Require DRM/KMS, not legacy fbdev alone. Safe fallback is the console.
+found=0
+for card in /dev/dri/card*; do [ ! -c "$card" ] || found=1; done
+[ "$found" = 1 ] || { echo 'GRAPH: no DRM card' >&2; exit 1; }
+[ ! -e /run/seatd.sock ] || { echo 'GRAPH: unexpected seatd socket' >&2; exit 1; }
+seatd -g comosw -l info >/run/comos-w/seatd.log 2>&1 &
+spid=$!
+for i in $(seq 1 10); do
+    kill -0 "$spid" 2>/dev/null || exit 1
+    [ ! -S /run/seatd.sock ] || break
+    sleep 1
+done
+[ -S /run/seatd.sock ] || exit 1
+while [ ! -e /run/comos-w/stopping ]; do
+    /usr/sbin/comos-seat-cleanup || exit 1
+    # Private runtime path regenerated after all old seat processes are gone.
+    rm -rf /run/comos-w/user
+    mkdir -m 0700 /run/comos-w/user
+    chown 1000:1000 /run/comos-w/user
+    chvt 1 || exit 1
+    rc=0
+    su -s /bin/sh -c /usr/bin/comos-w-session comosw 9>&- || rc=$?
+    /usr/sbin/comos-seat-cleanup || exit 1
+    [ ! -e /run/comos-w/stopping ] || exit 0
+    case "$rc" in
+        40) continue;;
+        0|41) exit 0;;
+        42|43)
+            kill "$spid" 2>/dev/null || :; wait "$spid" || :; spid=''
+            sync
+            case "$rc" in 42) /sbin/reboot;; 43) /sbin/poweroff;; esac
+            exit $?;;
+        *) echo "GRAPH: session failed ($rc); console recovery" >&2; exit 1;;
+    esac
+done

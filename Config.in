@@ -1,1 +1,2 @@
 source "$BR2_EXTERNAL_COMOS_W_PATH/package/comos-w-ui/Config.in"
+source "$BR2_EXTERNAL_COMOS_W_PATH/package/sis-graph/Config.in"

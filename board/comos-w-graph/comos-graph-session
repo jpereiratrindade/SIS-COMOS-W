@@ -1,0 +1,28 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+# Run both compositor and client as the dedicated, unprivileged seat UID.
+set -eu
+[ "$(id -u)" = 1000 ] || exit 1
+umask 077
+export HOME=/data/workstation
+export XDG_RUNTIME_DIR=/run/comos-w/user
+export XDG_STATE_HOME="$HOME/.local/state"
+export SIS_GRAPH_FONT=/usr/share/fonts/dejavu/DejaVuSans.ttf
+export LIBSEAT_BACKEND=seatd
+export WAYLAND_DISPLAY=comos-graph
+cd "$HOME"
+weston --no-config --backend=drm --renderer=pixman --shell=kiosk --socket="$WAYLAND_DISPLAY" --idle-time=0 --log="$XDG_RUNTIME_DIR/weston.log" &
+wpid=$!
+finish() { kill "$wpid" 2>/dev/null || :; }
+trap finish EXIT
+trap 'exit 1' INT TERM HUP
+for i in $(seq 1 15); do
+    kill -0 "$wpid" 2>/dev/null || exit 1
+    [ ! -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ] || break
+    sleep 1
+done
+[ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ] || exit 1
+rc=0
+/usr/bin/sis-graph-wayland --fullscreen --comos-seat || rc=$?
+# Root supervisor drains the entire dedicated UID before interpreting rc.
+exit "$rc"

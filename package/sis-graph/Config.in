@@ -1,0 +1,13 @@
+config BR2_PACKAGE_SIS_GRAPH
+	bool "SIS-GRAPH native workstation"
+	depends on BR2_INSTALL_LIBSTDCPP
+	depends on !BR2_STATIC_LIBS
+	depends on BR2_TOOLCHAIN_HAS_THREADS
+	depends on BR2_PACKAGE_WESTON
+	depends on BR2_PACKAGE_HARFBUZZ
+	depends on BR2_PACKAGE_PYTHON3
+	select BR2_PACKAGE_COMOS_PKG
+	select BR2_PACKAGE_COMOS_CDK
+	help
+	  SIS vector workspace with native Wayland presentation and the
+	  dedicated COMOS seat lifecycle contract, without Qt or X11.
