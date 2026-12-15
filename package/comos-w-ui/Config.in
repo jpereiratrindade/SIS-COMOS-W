@@ -3,6 +3,7 @@ config BR2_PACKAGE_COMOS_W_UI
 	depends on BR2_PACKAGE_QT6BASE_WIDGETS
 	depends on BR2_PACKAGE_PYTHON3
 	select BR2_PACKAGE_COMOS_PKG
+	select BR2_PACKAGE_COMOS_CDK
 	help
 	  Local-first native text workspace with a Python backend, package
 	  observation and explicit unprivileged terminal/development actions.

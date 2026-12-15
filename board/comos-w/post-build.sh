@@ -3,19 +3,19 @@
 set -eu
 TARGET=$1
 mkdir -p "$TARGET/data" "$TARGET/dev/shm" "$TARGET/run" "$TARGET/var/lib"
-"$BR2_EXTERNAL_COMOS_W_PATH/board/comos-common/install-foundation.sh" "$TARGET" "comos-w-qemu"
+"$BR2_EXTERNAL_ELO_OS_PATH/board/comos-common/install-foundation.sh" "$TARGET" "comos-w-qemu"
 # Local seat lifecycle is workstation-only, not a general server UID policy.
 for name in comos-seat-cleanup comos-seat-loop; do
-    install -m 0755 "$BR2_EXTERNAL_COMOS_W_PATH/board/comos-common/rootfs/usr/sbin/$name" "$TARGET/usr/sbin/$name"
+    install -m 0755 "$BR2_EXTERNAL_COMOS_W_PATH/board/comos-w-seat/rootfs/usr/sbin/$name" "$TARGET/usr/sbin/$name"
 done
-install -m 0755 "$BR2_EXTERNAL_COMOS_W_PATH/board/comos-common/rootfs/etc/init.d/S90comos-seat" "$TARGET/etc/init.d/S90comos-seat"
+install -m 0755 "$BR2_EXTERNAL_COMOS_W_PATH/board/comos-w-seat/rootfs/etc/init.d/S90comos-seat" "$TARGET/etc/init.d/S90comos-seat"
 # Buildroot may create the home directory in the immutable root; the actual home
 # will be under the mounted, validated data filesystem.
 [ -x "$TARGET/usr/bin/comos-w-ui" ]
 [ -x "$TARGET/usr/bin/python3" ]
 [ -f "$TARGET/usr/lib/comos-w/native_bridge.py" ]
 [ -x "$TARGET/usr/bin/comos-pkg" ]
-[ -f "$TARGET/usr/lib/comos-w/pkg_manager.py" ]
+[ -f "$TARGET/usr/lib/comos/pkg_manager.py" ]
 [ -x "$TARGET/usr/bin/openssl" ]
 [ -x "$TARGET/usr/sbin/comos-devarea-mount" ]
 [ -f "$TARGET/usr/share/fonts/dejavu/DejaVuSansMono.ttf" ]

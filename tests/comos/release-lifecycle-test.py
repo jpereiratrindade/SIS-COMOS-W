@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-P = ROOT / 'board/comos-common/rootfs/usr/sbin/comos-seat-cleanup'
+P = ROOT / 'board/comos-w-seat/rootfs/usr/sbin/comos-seat-cleanup'
 loader = importlib.machinery.SourceFileLoader('cleanup', str(P))
 spec = importlib.util.spec_from_loader(loader.name, loader)
 mod = importlib.util.module_from_spec(spec)

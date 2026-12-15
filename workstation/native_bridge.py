@@ -3,6 +3,9 @@
 """Bounded local pipe protocol for the native graphical seat (not RPC or authority)."""
 import json
 import sys
+from pathlib import Path as _CommonPath
+if _CommonPath(__file__).parent == _CommonPath("/usr/lib/comos-w"):
+    sys.path.insert(0, "/usr/lib/comos")
 from comos_w import Workspace, unique
 from dev_workspace import (
     DevFileStore,

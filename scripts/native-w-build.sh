@@ -34,7 +34,13 @@ if [[ ! -f "$BR/Makefile" ]]; then
     git clone --depth 1 --branch "$VERSION" https://gitlab.com/buildroot.org/buildroot.git "$BR"
 fi
 grep -qx "export BR2_VERSION := $VERSION" "$BR/Makefile" || { echo "Buildroot $VERSION required" >&2; exit 1; }
-args=(-C "$BR" "O=$OUT" "BR2_EXTERNAL=$ROOT")
+COMMON="$ROOT/dependencies/SIS-COMOS"
+PIN=$("$ROOT/scripts/check-foundation.sh")
+STAMP="$OUT/.comos-foundation-pin"
+if [[ -e "$OUT/.config" ]]; then
+    [[ -f "$STAMP" && $(cat "$STAMP") == "$PIN" ]] || { echo 'Choose a fresh OUTPUT_DIR for this foundation commit' >&2; exit 1; }
+fi
+args=(-C "$BR" "O=$OUT" "BR2_EXTERNAL=$COMMON:$ROOT")
 check() {
     python3 "$ROOT/tests/comos/native-profile-test.py" --profile "$PROFILE" --config "$OUT/.config" --root "$ROOT"
 }
@@ -43,6 +49,7 @@ config)
     [[ ! -e "$OUT/.config" ]] || { echo 'Existing config: validate or choose fresh OUTPUT_DIR'; check; exit; }
     make "${args[@]}" "$DEFCONFIG"
     check
+    printf "%s\n" "$PIN" > "$STAMP"
     ;;
 source)
     check

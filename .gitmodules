@@ -1,0 +1,3 @@
+[submodule "dependencies/SIS-COMOS"]
+	path = dependencies/SIS-COMOS
+	url = https://github.com/jpereiratrindade/SIS-COMOS.git
