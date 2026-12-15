@@ -47,3 +47,29 @@ logging and boot compatibility. No native compositor or Wayland support yet.
 Historical alpha.1–alpha.4 instructions and evidence gates:
 [docs/HISTORY-alpha1-alpha4.md](docs/HISTORY-alpha1-alpha4.md) (paths and prior
 parallel-development policies in that document are historical, not current).
+
+## Native Wayland candidate (pre-alpha.5)
+
+Build on Fedora with wayland-devel, wayland-protocols-devel, libxkbcommon-devel
+and the existing typography dependencies. This uses xdg-shell v1, wl_shm XRGB8888,
+three bounded buffers, compositor release events and frame callbacks. It retains
+full CPU rasterization and buffer copies, with damage rectangles on commits.
+No X11 linkage is required when configured with SIS_GRAPH_X11=OFF.
+
+```
+cmake -S graph -B /tmp/comos-graph-wayland -DSIS_GRAPH_CXX26=ON \
+  -DSIS_GRAPH_TYPOGRAPHY=ON -DSIS_GRAPH_WAYLAND=ON -DSIS_GRAPH_X11=OFF
+cmake --build /tmp/comos-graph-wayland -j"$(nproc)"
+ctest --test-dir /tmp/comos-graph-wayland --output-on-failure
+/tmp/comos-graph-wayland/sis-graph-wayland --smoke
+/tmp/comos-graph-wayland/sis-graph-wayland --desktop
+```
+
+F1 menu, F2/F3/F4 open internal windows, F6 cycle, Ctrl+Q close. Requests are
+logged only; no operational authority is added. The smoke test requires a
+running Wayland compositor and waits for one frame callback (not an input test).
+Full-screen is optional. Integer/fractional output scaling, cursor themes,
+seat hotplug, native image integration and physical validation remain pending.
+The new controller has a headless regression test; the Wayland adapter itself
+requires compilation against the official headers and a compositor smoke test.
+Do not tag alpha.5 or write a USB image before these gates.

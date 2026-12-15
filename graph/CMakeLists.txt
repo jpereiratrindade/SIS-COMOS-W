@@ -117,3 +117,32 @@ if(BUILD_TESTING)
     add_test(NAME graph.presentation.${case} COMMAND sis-graph-presentation-tests ${case})
   endforeach()
 endif()
+
+# Shared desktop controller; no host display dependencies.
+target_sources(sis_graph_vector PRIVATE src/session.cpp)
+if(BUILD_TESTING)
+  add_executable(sis-graph-session-tests tests/session_tests.cpp)
+  target_link_libraries(sis-graph-session-tests PRIVATE sis_graph_vector)
+  add_test(NAME graph.session.controller COMMAND sis-graph-session-tests)
+endif()
+
+option(SIS_GRAPH_WAYLAND "Build native Wayland client (no X11)" OFF)
+if(SIS_GRAPH_WAYLAND)
+  enable_language(C)
+  find_package(PkgConfig REQUIRED)
+  pkg_check_modules(WAYLAND REQUIRED IMPORTED_TARGET wayland-client>=1.20 xkbcommon)
+  pkg_check_modules(WAYLAND_PROTOCOLS REQUIRED wayland-protocols)
+  pkg_get_variable(WAYLAND_PROTOCOL_DIR wayland-protocols pkgdatadir)
+  find_program(WAYLAND_SCANNER wayland-scanner REQUIRED)
+  set(XDG_XML "${WAYLAND_PROTOCOL_DIR}/stable/xdg-shell/xdg-shell.xml")
+  set(XDG_HEADER "${CMAKE_CURRENT_BINARY_DIR}/xdg-shell-client-protocol.h")
+  set(XDG_CODE "${CMAKE_CURRENT_BINARY_DIR}/xdg-shell-protocol.c")
+  add_custom_command(OUTPUT "${XDG_HEADER}" "${XDG_CODE}"
+    COMMAND "${WAYLAND_SCANNER}" client-header "${XDG_XML}" "${XDG_HEADER}"
+    COMMAND "${WAYLAND_SCANNER}" private-code "${XDG_XML}" "${XDG_CODE}"
+    DEPENDS "${XDG_XML}" VERBATIM)
+  add_executable(sis-graph-wayland src/wayland.cpp "${XDG_HEADER}" "${XDG_CODE}")
+  target_include_directories(sis-graph-wayland PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+  target_link_libraries(sis-graph-wayland PRIVATE sis_graph_vector PkgConfig::WAYLAND)
+  install(TARGETS sis-graph-wayland RUNTIME DESTINATION bin)
+endif()
