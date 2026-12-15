@@ -1,4 +1,4 @@
-# SIS-COMOS-W — EXP00-W2 / v0.1.0-alpha.1-w2
+# SIS-COMOS-W — EXP01-W-A / v0.1.0-alpha.2-wa
 
 **Simples e leve. Sempre pronto. Sempre incompleto.**
 
@@ -30,8 +30,9 @@ A observação nunca prova identidade, disponibilidade ou autorização. Os camp
 são compatíveis com comos-node snapshot v1 do COMOS-S EXP01-C1-S.
 
 Comandos disponíveis: `help`, `list`, `local`, `show NODE_ID`, `forget NODE_ID`.
-O texto das notas não executa comandos e não é salvo ao sair. Somente a entrada
-explícita aceita as operações acima. Ajuste do tamanho do texto pelos botões
+O texto das notas não executa comandos. Salve explicitamente com Save notes ou
+Ctrl+S; a próxima sessão recupera as notas locais. A entrada explícita aceita
+as operações acima e `inspect PATH`. Ajuste do tamanho do texto pelos botões
 Text +/- ou Ctrl+= / Ctrl+-. A GUI utiliza rolagem e tamanho inicial limitado
 pela tela. Não há shell executor, LLM, FUSE ou conexão remota nesta etapa.
 
@@ -46,8 +47,28 @@ Veja `docs/comos/workstation/EXP00-W.md` (histórico), `FOUNDATION.md` e
 `WORKPLAN-EXP01-C.md` (constituição e plano comum). O Server mantém sua linha
 própria. Referência documental COMOS-DOC-ARCH-001 v1.0.0.
 
-Próximos ensaios: interface textual inspirada em Acme/Oberon (seleção e comandos
-explícitos); comparação de arquivos/sockets/FUSE/9P; fronteira de confiança em
+Próximos ensaios: ampliar a interface textual inspirada em Acme/Oberon; comparação de arquivos/sockets/FUSE/9P; fronteira de confiança em
 Rust; namespace cognitivo; LLM local opcional. Preservar autonomia offline,
 compatibilidade Linux e a separação entre observação e autoridade. Medir antes
 de escolher tecnologia definitiva de GUI. Boot gráfico próprio é futuro.
+
+## EXP01-W-A — Text as Interface
+
+`make test` preserva os testes EXP00 e acrescenta os testes de namespace e notas.
+`./scripts/comos-w --inspect /local/memory` observa um recurso local por caminho.
+`./scripts/comos-w --snapshot examples/node-synthetic.json` permite testar nós.
+Na GUI, dê duplo clique em um recurso ou escreva `/local/cpu` em Research,
+selecione exatamente o caminho e pressione Ctrl+I ou Inspect selected text.
+A seleção apenas inspeciona caminhos conhecidos: não interpreta shell nem texto.
+As duas abas Research e Hypotheses são salvas em `notes.json` no diretório
+`${XDG_STATE_HOME:-$HOME/.local/state}/sis-comos-w` (XDG deve ser absoluto).
+Use `--state-dir /caminho/privado` para um espaço alternativo. Notas são texto
+local não criptografado, com limites, permissões privadas, gravação atômica e
+recusa de sobrescrita concorrente. Não há persistência de snapshots remotos,
+layout, ou histórico de comandos. Não guarde segredos nas notas.
+
+Rust opcional (sem Cargo): `make test-rust` compila e testa uma sonda de uptime.
+Exige `rustc` disponível; não é usado pela GUI e não é necessário para os testes
+Python. A sonda lê somente `/proc/uptime`, sem aceitar caminhos ou privilégios.
+`make smoke-gui` usa Xvfb e notas temporárias, sem alterar o estado pessoal.
+Ver `docs/comos/workstation/EXP01-W-A.md` para critérios e limitações.
