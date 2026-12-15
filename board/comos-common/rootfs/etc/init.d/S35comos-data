@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-only
-# Mount validated data volume (if configured) and establish node identity state.
+# Optional development storage must not prevent ordinary workspace boot.
 set -eu
 
 case "${1:-}" in
@@ -8,9 +8,13 @@ start)
     rc=0
     /usr/sbin/comos-storage-mount start || rc=$?
     /usr/sbin/comos-node-identity start || :
+    if [ "$rc" -eq 0 ]; then
+        /usr/sbin/comos-devarea-mount start || :
+    fi
     exit "$rc"
     ;;
 stop)
+    /usr/sbin/comos-devarea-mount stop || :
     /usr/sbin/comos-node-identity stop || :
     /usr/sbin/comos-storage-mount stop
     ;;

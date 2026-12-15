@@ -31,7 +31,9 @@ def default_dev_root() -> Path:
             raise ValueError('COMOS_W_DEV_ROOT must be an absolute path')
         return p
     opt_root = Path('/opt/comos-dev')
-    if opt_root.is_dir() and os.access(opt_root, os.W_OK | os.X_OK):
+    projects = opt_root / 'projects'
+    if (os.path.ismount(opt_root) and projects.is_dir() and not projects.is_symlink()
+            and os.access(projects, os.W_OK | os.X_OK)):
         return opt_root
     return Path.home() / 'comos-dev'
 

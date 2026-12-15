@@ -50,10 +50,21 @@ def default_pkg_root() -> Path:
         if not p.is_absolute():
             raise ValueError('COMOS_PKG_ROOT must be an absolute path')
         return p
-    opt_root = Path('/opt/comos-pkg')
-    if opt_root.is_dir() and os.access(opt_root, os.W_OK | os.X_OK):
-        return opt_root
+    dev_mount = Path('/opt/comos-dev')
+    packages = dev_mount / 'packages'
+    if (os.path.ismount(dev_mount) and packages.is_dir() and not packages.is_symlink()
+            and os.access(packages, os.W_OK | os.X_OK)):
+        return packages / 'user-store'
+    # Host development / observation fallback. Mutations reject a noexec store.
     return Path.home() / 'comos-pkg'
+
+
+def _require_executable_store(path: Path):
+    probe = path
+    while not probe.exists() and probe != probe.parent:
+        probe = probe.parent
+    if os.statvfs(probe).f_flag & (os.ST_NOEXEC | os.ST_RDONLY):
+        raise ValueError('package store needs a writable executable volume; provision COMOS_DEV')
 
 
 def default_trust_dir(pkg_root: Path) -> Path:
@@ -319,6 +330,7 @@ def init_store(pkg_root: Path, pub_key: Path, signer_id: str, abi: str = DEFAULT
     if not RE_TOKEN.fullmatch(abi):
         raise ValueError('invalid abi')
     pkg_root = Path(pkg_root).absolute()
+    _require_executable_store(pkg_root)
     pub_key = Path(pub_key)
     if os.path.lexists(pkg_root):
         raise ValueError(f'store already exists: {pkg_root}')
@@ -560,6 +572,7 @@ class PkgStore:
 
     def _lock(self):
         self._require_unprivileged()
+        _require_executable_store(self.root)
         self._ensure_dirs()
         fd = os.open(self.root / '.lock', os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
         fcntl.flock(fd, fcntl.LOCK_EX)
@@ -702,7 +715,7 @@ class PkgStore:
             shutil.rmtree(stage_dir, ignore_errors=True)
             raise
 
-    def install(self, pkg_tar: Path, activate: bool = True) -> dict:
+    def install(self, pkg_tar: Path, activate: bool = False) -> dict:
         lock_fd = self._lock()
         try:
             manifest, man_raw, sig_raw, payload_raw = verify_package(

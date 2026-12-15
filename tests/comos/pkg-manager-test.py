@@ -73,8 +73,9 @@ class PkgManagerTests(unittest.TestCase):
         self.assertEqual(idx['schema'], 'comos.pkg.index.v1')
         self.assertEqual(len(idx['packages']), 2)
 
-        # Install v0.1.0 without activation first
-        r1_noact = self.store.install(pkg_v1, activate=False)
+        # Default installation must not grant activation.
+        r1_noact = self.store.install(pkg_v1)
+        self.assertFalse(r1_noact['activated'])
         self.assertIsNone(r1_noact['generation'])
         ext_bin = self.pkg_root / 'current/bin/comos-cdk-ext'
         self.assertFalse(ext_bin.exists())

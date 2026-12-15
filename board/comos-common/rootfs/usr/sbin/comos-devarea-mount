@@ -119,11 +119,18 @@ start)
     ROOT_MM=$(comos_root_dev_majmin || printf '')
     DATA_DEV=$(comos_read_kv /run/comos/storage.state DEVICE || printf '')
     DEV_MM=$(comos_dev_majmin "$DEV" || printf '')
-    if [ -n "$ROOT_MM" ] && [ -n "$DEV_MM" ] && [ "$ROOT_MM" = "$DEV_MM" ]; then
+    [ -n "$ROOT_MM" ] && [ -n "$DEV_MM" ] || \
+        fail_closed "device-identity-unknown" "cannot establish device major/minor" "$DEV" "$PARTUUID"
+    if [ "$ROOT_MM" = "$DEV_MM" ]; then
         fail_closed "devarea-matches-root" "dev area device matches root filesystem" "$DEV" "$PARTUUID"
     fi
     if [ -n "$DATA_DEV" ] && [ "$DATA_DEV" = "$DEV" ]; then
         fail_closed "devarea-matches-data" "dev area device matches /data volume" "$DEV" "$PARTUUID"
+    fi
+    # Also reject aliases of any already mounted block volume in this namespace.
+    [ -r /proc/self/mountinfo ] || fail_closed "mountinfo-unavailable" "cannot check device use" "$DEV" "$PARTUUID"
+    if awk -v mm="$DEV_MM" '$3 == mm { found=1 } END { exit !found }' /proc/self/mountinfo; then
+        fail_closed "device-already-mounted" "dev area device is already mounted" "$DEV" "$PARTUUID"
     fi
 
     META=$(blkid "$DEV" 2>/dev/null || printf '')
@@ -141,10 +148,12 @@ start)
         fail_closed "fsuuid-mismatch" "filesystem UUID mismatch on $DEV" "$DEV" "$PARTUUID" "$FS_UUID"
     fi
 
-    mkdir -p "$MOUNT_POINT"
-    chmod 0755 "$MOUNT_POINT"
-    mount -t ext4 -o rw,nosuid,nodev "$DEV" "$MOUNT_POINT" || \
-        fail_closed "mount-failed" "mount failed for $DEV" "$DEV" "$PARTUUID" "$FS_UUID"
+    # Prepared by post-build: never chmod or create directories on the RO root.
+    [ -d "$MOUNT_POINT" ] && [ ! -L "$MOUNT_POINT" ] || \
+        fail_closed "mountpoint-invalid" "missing prepared mountpoint" "$DEV" "$PARTUUID" "$FS_UUID"
+    # Inspect the marker before any journal replay or writable mount.
+    mount -t ext4 -o ro,noload,nosuid,nodev,noexec "$DEV" "$MOUNT_POINT" || \
+        fail_closed "mount-failed" "read-only mount failed for $DEV" "$DEV" "$PARTUUID" "$FS_UUID"
 
     [ ! -L "${MOUNT_POINT}/.comos-dev-layout" ] && [ -f "${MOUNT_POINT}/.comos-dev-layout" ] || \
         fail_closed "marker-invalid" "missing or symlinked .comos-dev-layout" "$DEV" "$PARTUUID" "$FS_UUID"
@@ -155,7 +164,16 @@ start)
     [ "$(stat -c '%u:%g:%a' "$MOUNT_POINT")" = 0:0:755 ] || \
         fail_closed "devarea-root-invalid" "$MOUNT_POINT must be 0:0:755" "$DEV" "$PARTUUID" "$FS_UUID"
 
-    for sub_spec in "projects:1000:1000:700" "toolchains:0:0:755"; do
+    umount "$MOUNT_POINT" || fail_closed "unmount-failed" "read-only inspection" "$DEV" "$PARTUUID" "$FS_UUID"
+    mount -t ext4 -o rw,nosuid,nodev "$DEV" "$MOUNT_POINT" || \
+        fail_closed "mount-failed" "writable mount failed" "$DEV" "$PARTUUID" "$FS_UUID"
+    # Recheck after journal replay. The explicit device remains the same.
+    [ ! -L "$MOUNT_POINT/.comos-dev-layout" ] && [ -f "$MOUNT_POINT/.comos-dev-layout" ] && \
+        [ "$(cat "$MOUNT_POINT/.comos-dev-layout")" = "$DEV_MARKER" ] && \
+        [ "$(stat -c '%u:%g:%a' "$MOUNT_POINT")" = 0:0:755 ] || \
+        fail_closed "marker-invalid" "layout changed after replay" "$DEV" "$PARTUUID" "$FS_UUID"
+
+    for sub_spec in "projects:1000:1000:700" "toolchains:0:0:755" "packages:1000:1000:700"; do
         sub_name=${sub_spec%%:*}
         rest=${sub_spec#*:}
         sub_uid=${rest%%:*}

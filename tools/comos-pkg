@@ -57,9 +57,12 @@ def main() -> int:
     p_vi = sub.add_parser('verify-installed', help='Verify installed store object integrity and signature')
     p_vi.add_argument('store_id')
 
-    p_in = sub.add_parser('install', help='Verify and install a local package archive')
+    p_in = sub.add_parser('install', help='Verify and install without activation by default')
     p_in.add_argument('package', type=Path)
-    p_in.add_argument('--no-activate', action='store_true')
+    activation = p_in.add_mutually_exclusive_group()
+    activation.add_argument('--activate', dest='activate', action='store_true')
+    activation.add_argument('--no-activate', dest='activate', action='store_false')
+    p_in.set_defaults(activate=False)
 
     p_ac = sub.add_parser('activate', help='Activate an installed store_id in a new generation')
     p_ac.add_argument('store_id')
@@ -104,7 +107,7 @@ def main() -> int:
                 man = store.verify_installed(args.store_id)
                 out = {'verified': True, 'store_id': args.store_id, 'manifest': man}
             elif args.cmd == 'install':
-                out = store.install(args.package, activate=not args.no_activate)
+                out = store.install(args.package, activate=args.activate)
             elif args.cmd == 'activate':
                 out = store.activate(args.store_id)
             elif args.cmd == 'deactivate':
