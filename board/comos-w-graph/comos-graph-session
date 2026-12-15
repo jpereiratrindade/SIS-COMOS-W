@@ -41,6 +41,7 @@ done
 echo 'GRAPH-SESSION: compositor socket ready; launching SIS-GRAPH' >&2
 /usr/bin/sis-graph-wayland --fullscreen --comos-seat &
 cpid=$!
+echo 'GRAPH-SESSION: monitoring compositor and client lifecycle' >&2
 while kill -0 "$cpid" 2>/dev/null; do
     kill -0 "$wpid" 2>/dev/null || fail 'Weston died during session'
     sleep 1

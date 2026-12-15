@@ -1,0 +1,478 @@
+{
+  "activation": "staged-only; not installed into target or running system",
+  "archive": "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797369967705125201/session.tar",
+  "artifacts": {
+    "session-rootfs.ext4": "5dbdbbbd2f1e58ed36862305392d193598b901c520dfcf3736e2e29cd78e5371",
+    "session.tar": "b5b95081644a0289832ae81bad81a03f4033b6e549d93800f00e5c6ba13ba395"
+  },
+  "authority": "root supervisor; UID 1000 compositor/client; authenticated UID 1001 recovery",
+  "candidate_rootfs": {
+    "activation": "disposable image only; no running-system or cache activation",
+    "authentication_recovery_unchanged": true,
+    "commands": [
+      [
+        "debugfs",
+        "-R",
+        "cat /etc/passwd",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/images/rootfs.ext2"
+      ],
+      [
+        "debugfs",
+        "-R",
+        "cat /etc/shadow",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/images/rootfs.ext2"
+      ],
+      [
+        "debugfs",
+        "-R",
+        "cat /etc/group",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/images/rootfs.ext2"
+      ],
+      [
+        "debugfs",
+        "-R",
+        "cat /etc/inittab",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/images/rootfs.ext2"
+      ],
+      [
+        "debugfs",
+        "-R",
+        "cat /etc/fstab",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/images/rootfs.ext2"
+      ],
+      [
+        "debugfs",
+        "-R",
+        "cat /etc/comos/profile.conf",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/images/rootfs.ext2"
+      ],
+      [
+        "debugfs",
+        "-R",
+        "cat /usr/bin/weston",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/images/rootfs.ext2"
+      ],
+      [
+        "debugfs",
+        "-R",
+        "cat /usr/bin/sis-graph-wayland",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/images/rootfs.ext2"
+      ],
+      [
+        "debugfs",
+        "-R",
+        "cat /usr/lib/libweston-15.so.0.0.1",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/images/rootfs.ext2"
+      ],
+      [
+        "debugfs",
+        "-R",
+        "cat /usr/lib/libweston-15/drm-backend.so",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/images/rootfs.ext2"
+      ],
+      [
+        "debugfs",
+        "-R",
+        "cat /usr/lib/weston/kiosk-shell.so",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/images/rootfs.ext2"
+      ],
+      [
+        "debugfs",
+        "-R",
+        "cat /usr/lib/weston/libexec_weston.so.0.0.0",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/images/rootfs.ext2"
+      ],
+      [
+        "debugfs",
+        "-R",
+        "cat /usr/lib/libwayland-client.so.0.24.0",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/images/rootfs.ext2"
+      ],
+      [
+        "debugfs",
+        "-R",
+        "cat /usr/lib/libwayland-cursor.so.0.24.0",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/images/rootfs.ext2"
+      ],
+      [
+        "debugfs",
+        "-R",
+        "cat /usr/lib/libwayland-egl.so.1.24.0",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/images/rootfs.ext2"
+      ],
+      [
+        "debugfs",
+        "-R",
+        "cat /usr/lib/libwayland-server.so.0.24.0",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/images/rootfs.ext2"
+      ],
+      [
+        "debugfs",
+        "-w",
+        "-R",
+        "rm /usr/bin/comos-w-session",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797369967705125201/session-rootfs.ext4"
+      ],
+      [
+        "debugfs",
+        "-w",
+        "-R",
+        "write /run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/board/comos-w-graph/comos-graph-session /usr/bin/comos-w-session",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797369967705125201/session-rootfs.ext4"
+      ],
+      [
+        "debugfs",
+        "-w",
+        "-R",
+        "set_inode_field /usr/bin/comos-w-session uid 0",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797369967705125201/session-rootfs.ext4"
+      ],
+      [
+        "debugfs",
+        "-w",
+        "-R",
+        "set_inode_field /usr/bin/comos-w-session gid 0",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797369967705125201/session-rootfs.ext4"
+      ],
+      [
+        "debugfs",
+        "-w",
+        "-R",
+        "set_inode_field /usr/bin/comos-w-session mode 0100755",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797369967705125201/session-rootfs.ext4"
+      ],
+      [
+        "debugfs",
+        "-R",
+        "cat /usr/bin/comos-w-session",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797369967705125201/session-rootfs.ext4"
+      ],
+      [
+        "debugfs",
+        "-R",
+        "stat /usr/bin/comos-w-session",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797369967705125201/session-rootfs.ext4"
+      ],
+      [
+        "debugfs",
+        "-w",
+        "-R",
+        "rm /usr/sbin/comos-w-live-start",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797369967705125201/session-rootfs.ext4"
+      ],
+      [
+        "debugfs",
+        "-w",
+        "-R",
+        "write /run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/board/comos-w-graph/comos-graph-start /usr/sbin/comos-w-live-start",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797369967705125201/session-rootfs.ext4"
+      ],
+      [
+        "debugfs",
+        "-w",
+        "-R",
+        "set_inode_field /usr/sbin/comos-w-live-start uid 0",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797369967705125201/session-rootfs.ext4"
+      ],
+      [
+        "debugfs",
+        "-w",
+        "-R",
+        "set_inode_field /usr/sbin/comos-w-live-start gid 0",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797369967705125201/session-rootfs.ext4"
+      ],
+      [
+        "debugfs",
+        "-w",
+        "-R",
+        "set_inode_field /usr/sbin/comos-w-live-start mode 0100755",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797369967705125201/session-rootfs.ext4"
+      ],
+      [
+        "debugfs",
+        "-R",
+        "cat /usr/sbin/comos-w-live-start",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797369967705125201/session-rootfs.ext4"
+      ],
+      [
+        "debugfs",
+        "-R",
+        "stat /usr/sbin/comos-w-live-start",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797369967705125201/session-rootfs.ext4"
+      ],
+      [
+        "debugfs",
+        "-w",
+        "-R",
+        "rm /usr/sbin/comos-seat-cleanup",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797369967705125201/session-rootfs.ext4"
+      ],
+      [
+        "debugfs",
+        "-w",
+        "-R",
+        "write /run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/board/comos-w-seat/rootfs/usr/sbin/comos-seat-cleanup /usr/sbin/comos-seat-cleanup",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797369967705125201/session-rootfs.ext4"
+      ],
+      [
+        "debugfs",
+        "-w",
+        "-R",
+        "set_inode_field /usr/sbin/comos-seat-cleanup uid 0",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797369967705125201/session-rootfs.ext4"
+      ],
+      [
+        "debugfs",
+        "-w",
+        "-R",
+        "set_inode_field /usr/sbin/comos-seat-cleanup gid 0",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797369967705125201/session-rootfs.ext4"
+      ],
+      [
+        "debugfs",
+        "-w",
+        "-R",
+        "set_inode_field /usr/sbin/comos-seat-cleanup mode 0100755",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797369967705125201/session-rootfs.ext4"
+      ],
+      [
+        "debugfs",
+        "-R",
+        "cat /usr/sbin/comos-seat-cleanup",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797369967705125201/session-rootfs.ext4"
+      ],
+      [
+        "debugfs",
+        "-R",
+        "stat /usr/sbin/comos-seat-cleanup",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797369967705125201/session-rootfs.ext4"
+      ],
+      [
+        "debugfs",
+        "-w",
+        "-R",
+        "rm /etc/init.d/S90comos-seat",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797369967705125201/session-rootfs.ext4"
+      ],
+      [
+        "debugfs",
+        "-w",
+        "-R",
+        "write /run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/board/comos-w-seat/rootfs/etc/init.d/S90comos-seat /etc/init.d/S90comos-seat",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797369967705125201/session-rootfs.ext4"
+      ],
+      [
+        "debugfs",
+        "-w",
+        "-R",
+        "set_inode_field /etc/init.d/S90comos-seat uid 0",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797369967705125201/session-rootfs.ext4"
+      ],
+      [
+        "debugfs",
+        "-w",
+        "-R",
+        "set_inode_field /etc/init.d/S90comos-seat gid 0",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797369967705125201/session-rootfs.ext4"
+      ],
+      [
+        "debugfs",
+        "-w",
+        "-R",
+        "set_inode_field /etc/init.d/S90comos-seat mode 0100755",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797369967705125201/session-rootfs.ext4"
+      ],
+      [
+        "debugfs",
+        "-R",
+        "cat /etc/init.d/S90comos-seat",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797369967705125201/session-rootfs.ext4"
+      ],
+      [
+        "debugfs",
+        "-R",
+        "stat /etc/init.d/S90comos-seat",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797369967705125201/session-rootfs.ext4"
+      ],
+      [
+        "debugfs",
+        "-R",
+        "cat /etc/passwd",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797369967705125201/session-rootfs.ext4"
+      ],
+      [
+        "debugfs",
+        "-R",
+        "cat /etc/shadow",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797369967705125201/session-rootfs.ext4"
+      ],
+      [
+        "debugfs",
+        "-R",
+        "cat /etc/group",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797369967705125201/session-rootfs.ext4"
+      ],
+      [
+        "debugfs",
+        "-R",
+        "cat /etc/inittab",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797369967705125201/session-rootfs.ext4"
+      ],
+      [
+        "debugfs",
+        "-R",
+        "cat /etc/fstab",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797369967705125201/session-rootfs.ext4"
+      ],
+      [
+        "debugfs",
+        "-R",
+        "cat /etc/comos/profile.conf",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797369967705125201/session-rootfs.ext4"
+      ],
+      [
+        "debugfs",
+        "-R",
+        "cat /usr/bin/weston",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797369967705125201/session-rootfs.ext4"
+      ],
+      [
+        "debugfs",
+        "-R",
+        "cat /usr/bin/sis-graph-wayland",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797369967705125201/session-rootfs.ext4"
+      ],
+      [
+        "debugfs",
+        "-R",
+        "cat /usr/lib/libweston-15.so.0.0.1",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797369967705125201/session-rootfs.ext4"
+      ],
+      [
+        "debugfs",
+        "-R",
+        "cat /usr/lib/libweston-15/drm-backend.so",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797369967705125201/session-rootfs.ext4"
+      ],
+      [
+        "debugfs",
+        "-R",
+        "cat /usr/lib/weston/kiosk-shell.so",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797369967705125201/session-rootfs.ext4"
+      ],
+      [
+        "debugfs",
+        "-R",
+        "cat /usr/lib/weston/libexec_weston.so.0.0.0",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797369967705125201/session-rootfs.ext4"
+      ],
+      [
+        "debugfs",
+        "-R",
+        "cat /usr/lib/libwayland-client.so.0.24.0",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797369967705125201/session-rootfs.ext4"
+      ],
+      [
+        "debugfs",
+        "-R",
+        "cat /usr/lib/libwayland-cursor.so.0.24.0",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797369967705125201/session-rootfs.ext4"
+      ],
+      [
+        "debugfs",
+        "-R",
+        "cat /usr/lib/libwayland-egl.so.1.24.0",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797369967705125201/session-rootfs.ext4"
+      ],
+      [
+        "debugfs",
+        "-R",
+        "cat /usr/lib/libwayland-server.so.0.24.0",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797369967705125201/session-rootfs.ext4"
+      ]
+    ],
+    "installed_files": {
+      "/etc/init.d/S90comos-seat": {
+        "gid": 0,
+        "mode": "0755",
+        "sha256": "f72a0daa7d91af1679391033e00aba38d3bda6820a5c0cb6b8ae9f839b5ebd9e",
+        "uid": 0
+      },
+      "/usr/bin/comos-w-session": {
+        "gid": 0,
+        "mode": "0755",
+        "sha256": "3a6e68dd615a2c8d995d8774b8f3b57298a497846ab9c45c0fb3e7144187087a",
+        "uid": 0
+      },
+      "/usr/sbin/comos-seat-cleanup": {
+        "gid": 0,
+        "mode": "0755",
+        "sha256": "01b8babb1b9f2fb9eba044760921a7fc7f516d3387f25e510a60085d3620b847",
+        "uid": 0
+      },
+      "/usr/sbin/comos-w-live-start": {
+        "gid": 0,
+        "mode": "0755",
+        "sha256": "824fca0e1546e484364162b6de2a28cf648f7e4ecf836b056d0aa61a39e9f3f1",
+        "uid": 0
+      }
+    },
+    "path": "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797369967705125201/session-rootfs.ext4",
+    "protected_image_binaries": {
+      "/usr/bin/sis-graph-wayland": "b40ed644116cac103d9147cb00244fd5ec5db039ac37b77df996207eda01e93b",
+      "/usr/bin/weston": "72b7ed43456e166c83a39c151aa0036ec9a3d8b837f2d00ee7c013f51564e5ea",
+      "/usr/lib/libwayland-client.so.0.24.0": "473e1ef02b10a7d21809ef3aedfcf4b9e7505d9565be959faa9d886328219e52",
+      "/usr/lib/libwayland-cursor.so.0.24.0": "57529abd243d433981755e166af5a2ad253a74fee3a8d1d69c077de6d9b92cca",
+      "/usr/lib/libwayland-egl.so.1.24.0": "e91dd9482cec5a68903c13d4f95d32fe96cdb27ee090e47495e2ec7dc34f3c9b",
+      "/usr/lib/libwayland-server.so.0.24.0": "44a7c350ef61a224af94458881eee336a725d4cb24bb9443af3ca10df81fa92b",
+      "/usr/lib/libweston-15.so.0.0.1": "9579b3a6c11bb2df4dcbace59dcb96d56af3597f2e999d08b0d624938868698a",
+      "/usr/lib/libweston-15/drm-backend.so": "12a15f7edfbc506034d83451eb875e43fbca63566b6d3d2ba636e706ff124dbe",
+      "/usr/lib/weston/kiosk-shell.so": "3ed0cb10b6116a968b9bc2b40eff2325b8fa43acc0a61ff55153d1351adee27b",
+      "/usr/lib/weston/libexec_weston.so.0.0.0": "d176a43e7641ad10c6d73710731a24c11dcff603dc5763efc2aa826f2310b200"
+    },
+    "sha256": "5dbdbbbd2f1e58ed36862305392d193598b901c520dfcf3736e2e29cd78e5371",
+    "source_rootfs_sha256": "d621f1553b174008c31394569ef8087a393613312007bb85c964e45d54c0ed4e",
+    "source_rootfs_unchanged": true
+  },
+  "depends_on": [
+    "graph",
+    "weston",
+    "wayland",
+    "seatd",
+    "foundation-storage",
+    "authenticated-recovery"
+  ],
+  "effective_configs": {
+    "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/.config": "e5ceafeba46227979e287415a76ec0df05997d893d87d1bce468db484d492f27"
+  },
+  "foundation_commit": "83199f0849b0ba146ffc9255415f33290c13e623",
+  "foundation_dirty": false,
+  "part": "session",
+  "profile": "graph",
+  "schema": "comos.provenance.v1",
+  "source_inputs": {
+    "board/comos-w-graph/comos-graph-session": {
+      "mode": 493,
+      "sha256": "3a6e68dd615a2c8d995d8774b8f3b57298a497846ab9c45c0fb3e7144187087a"
+    },
+    "board/comos-w-graph/comos-graph-start": {
+      "mode": 493,
+      "sha256": "824fca0e1546e484364162b6de2a28cf648f7e4ecf836b056d0aa61a39e9f3f1"
+    },
+    "board/comos-w-seat/rootfs/etc/init.d/S90comos-seat": {
+      "mode": 493,
+      "sha256": "f72a0daa7d91af1679391033e00aba38d3bda6820a5c0cb6b8ae9f839b5ebd9e"
+    },
+    "board/comos-w-seat/rootfs/usr/sbin/comos-seat-cleanup": {
+      "mode": 493,
+      "sha256": "01b8babb1b9f2fb9eba044760921a7fc7f516d3387f25e510a60085d3620b847"
+    },
+    "board/comos-w-seat/rootfs/usr/sbin/comos-seat-loop": {
+      "mode": 493,
+      "sha256": "641488caf40334a3a42752d340fdb56585302dce52891d90f3f723c0f3ed59b3"
+    }
+  },
+  "validation": "content-record-only; no runtime, authenticity or reproducibility acceptance implied",
+  "workstation_commit": "8f4600d32427ed0eed2cbd57618a2b1127a6b118",
+  "workstation_dirty": true
+}

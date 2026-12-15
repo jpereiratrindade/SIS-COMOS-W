@@ -24,12 +24,14 @@ boundary, not isolation between its processes. The root launcher drains seat
 processes before interpreting exit status 40/41/42/43. Power requests use normal
 init shutdown (no force). On session error, it exits to tty2; no restart storm.
 The existing S90 stop hook marks shutdown and cleans the dedicated UID.
-Logs are volatile under /run/comos-w (graph-status, session.log, seatd.log, user/weston.log) and tty1. Runtime logs are recreated on
-session restart. Root-owned seatd mediates input/DRM access, not broad chmod.
+Logs are volatile under /run/comos-w: graph-supervisor.log retains session and
+Weston stderr across workspace restarts; seatd.log records seat broker failures. Root-owned seatd mediates input/DRM access, not broad chmod.
 
-Use `scripts/graph-live-build.sh config`, `source`, `build` with the existing
-Buildroot 2026.08.1 cache, a new default output directory, and external mode-0600
-COMOS_LIVE_OPERATOR_HASH_FILE. The package uses C++23 for the cross toolchain;
+Use the Foundation-owned part operations through `scripts/graph-live-build.sh`.
+Inspect/migrate an existing Buildroot 2026.08.1 cache before reuse. SESSION stages
+an independent overlay; GRAPH/KERNEL/BOOT/ASSEMBLY are separate operations.
+ASSEMBLY requires external mode-0600 COMOS_LIVE_OPERATOR_HASH_FILE. See
+[COMOS-INTEGRATION-EXP01](../../docs/comos/workstation/COMOS-INTEGRATION-EXP01.md). The package uses C++23 for the cross toolchain;
 C++26 host development is unchanged. CMake receives explicit host scanner and
 target protocol paths. No device is written by these scripts.
 
@@ -43,3 +45,11 @@ credential-bearing image or hash. USB tests must confirm device identity again.
 Known gaps: no privileged console start/stop CLI yet, no operational graphical
 terminal or editor, no general monitor scaling or GPU firmware expansion, no
 GUI safe mode without KMS. No native build/boot claims until actual evidence.
+
+
+Runtime findings for this increment: the disposable SESSION rootfs reached
+console fallback; Weston DRM/Pixman initialized, then GRAPH failed on an absent
+internal shared library. The install rule is corrected and the separately rebuilt
+GRAPH target passes ELF closure. The old image remains obsolete; no graphical
+acceptance is claimed. Optional `comos.graph_diagnostics=serial` mirrors bounded
+supervisor diagnostics to the console for explicitly selected VM/operator trials.

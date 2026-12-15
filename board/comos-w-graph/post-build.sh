@@ -20,6 +20,9 @@ done
 [ -f "$TARGET/usr/share/fonts/dejavu/DejaVuSans.ttf" ]
 [ -f "$TARGET/usr/lib/comos-w/native_bridge.py" ]
 [ ! -e "$TARGET/usr/bin/comos-w-ui" ]
+# File presence alone did not catch uninstalled shared SIS-GRAPH libraries.
+python3 -B "$BR2_EXTERNAL_ELO_OS_PATH/scripts/check-target-elf.py" --target "$TARGET" \
+    --entry /usr/bin/sis-graph-wayland --entry /usr/bin/weston
 # tty2 is always available; tty1 is reserved for the graphical seat.
 # Keep foundation's serial login and shutdown actions.
 if ! grep -q '^tty2::respawn:/sbin/getty -L tty2 0 vt100$' "$TARGET/etc/inittab"; then

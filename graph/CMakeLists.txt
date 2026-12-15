@@ -154,6 +154,8 @@ if(SIS_GRAPH_WAYLAND)
       -DCLIENT=$<TARGET_FILE:sis-graph-wayland> -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/host_refuses_native.cmake)
   endif()
   install(TARGETS sis-graph-wayland RUNTIME DESTINATION bin)
+  # Buildroot enables BUILD_SHARED_LIBS: the client needs both internal libraries.
+  install(TARGETS sis_graph_core sis_graph_vector LIBRARY DESTINATION lib)
 endif()
 
 if(BUILD_TESTING)

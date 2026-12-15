@@ -26,8 +26,8 @@ menuentry "COMOS-W Live UEFI - compatibility console (USB root, volatile data)" 
     linux /bzImage root=PARTUUID=@ROOT_PARTUUID@ rootwait ro rootflags=noload console=tty0 nomodeset comos.boot=usb comos.seat=console
 }
 
-menuentry "COMOS-W Live UEFI - USB persistent data (explicit opt-in)" {
-    linux /bzImage root=PARTUUID=@ROOT_PARTUUID@ rootwait ro rootflags=noload console=tty0 nomodeset comos.boot=usb comos.data_partuuid=@DATA_PARTUUID@
+menuentry "COMOS-W Live UEFI - native graphics, USB persistent data (explicit opt-in)" {
+    linux /bzImage root=PARTUUID=@ROOT_PARTUUID@ rootwait ro rootflags=noload console=tty0 comos.boot=usb comos.data_partuuid=@DATA_PARTUUID@
 }
 
 menuentry "COMOS-W Live UEFI - serial diagnostics (RAM, VM)" {

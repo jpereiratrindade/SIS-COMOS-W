@@ -1,0 +1,57 @@
+{
+  "schema": "comos.session.experiment.v1",
+  "date": "2026-12-15",
+  "timezone": "America/Sao_Paulo",
+  "protected_files": 50,
+  "changed_source_groups": [
+    "session"
+  ],
+  "make_invocations": 0,
+  "protected_changes": [],
+  "scope": "actual SESSION staging against existing GRAPH cache; no target installation or graphical validation",
+  "runs": [
+    {
+      "label": "baseline",
+      "execution_record": "baseline.json",
+      "elapsed_seconds": 1.760089,
+      "archive_sha256": "cd5857cbb1bb4ea4be2a9fd8251f1e856e8e8d7a52282ba5b5c25bd769e4cedd"
+    },
+    {
+      "label": "session-change",
+      "execution_record": "session-change.json",
+      "elapsed_seconds": 1.688419,
+      "archive_sha256": "b5b95081644a0289832ae81bad81a03f4033b6e549d93800f00e5c6ba13ba395"
+    },
+    {
+      "label": "repeat",
+      "execution_record": "repeat.json",
+      "elapsed_seconds": 1.66799,
+      "archive_sha256": "b5b95081644a0289832ae81bad81a03f4033b6e549d93800f00e5c6ba13ba395"
+    },
+    {
+      "label": "final-engine",
+      "execution_record": "final-engine.json",
+      "elapsed_seconds": 2.779401,
+      "archive_sha256": "e3661ffb74fed7c445b1bc804bf68a180b4e7768fc52cf10d40370cf101c3768"
+    }
+  ],
+  "final_protected_files": 52,
+  "candidate_installation": {
+    "seconds": 6.096243,
+    "authentication_recovery_unchanged": true,
+    "protected_image_binaries": 10
+  },
+  "graph_repair": {
+    "elapsed_seconds": 18.072124,
+    "record": "graph-rebuild.json",
+    "initial_checker_exit_code": 1,
+    "followup_verification_exit_code": 0,
+    "elf_files": 26
+  },
+  "configuration_reconciliation": {
+    "elapsed_seconds": 3.031935,
+    "protected_changes": [],
+    "record": "config-reconcile.json"
+  },
+  "runtime_outcome": "Read-only direct-kernel console boot; Weston initialized; GRAPH failed on missing image library. Target packaging repaired separately; new full image/GUI still pending."
+}

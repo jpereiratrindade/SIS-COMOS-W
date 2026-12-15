@@ -93,7 +93,7 @@ def grub_policy(text, root, data, profile='graph'):
     for i, (name, body) in enumerate(blocks):
         linux = next((l.split() for l in body.splitlines() if l.strip().startswith('linux ')), [])
         need(linux[:2] == ['linux', '/bzImage'] and 'ro' in linux, f'{name}: unsafe linux line')
-        need(('nomodeset' in linux) == (i != 1), f'{name}: wrong graphics profile')
+        need(('nomodeset' in linux) == (i not in (1, 4)), f'{name}: wrong graphics profile')
         need(('comos.seat=console' in linux) == (i in (0, 2, 3, 5)), f'{name}: wrong seat mode')
         need(any(x.startswith('console=ttyS0') for x in linux) == (i == 5), f'{name}: serial policy')
         need(('console=tty0' in linux) == (i != 5), f'{name}: local console policy')

@@ -1,0 +1,48 @@
+{
+  "schema": "comos.session.qemu.v1",
+  "kernel_sha256": "b0d94a68f084c6b127d97c22eaf44521331ecdf9f255125f713ed9def2459386",
+  "rootfs_sha256": "0affb290b5b46f8a7ae3511a032180588ac4ed834bc7edc21cd2e17aa388400e",
+  "scope": "direct-kernel candidate; not UEFI/RAM or physical acceptance",
+  "shutdown": "host QMP quit; guest lifecycle not tested",
+  "command": [
+    "qemu-system-x86_64",
+    "-machine",
+    "q35",
+    "-accel",
+    "kvm",
+    "-m",
+    "2048",
+    "-smp",
+    "2",
+    "-vga",
+    "std",
+    "-display",
+    "none",
+    "-nic",
+    "none",
+    "-no-reboot",
+    "-kernel",
+    "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/images/bzImage",
+    "-append",
+    "root=/dev/vda rootwait ro console=tty0 console=ttyS0,115200n8 comos.boot=usb comos.graph_diagnostics=serial",
+    "-drive",
+    "file=/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797370171160139556/session-rootfs.ext4,format=raw,if=virtio,snapshot=on",
+    "-serial",
+    "file:/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797370171160139556/qemu-diagnostics/serial.log",
+    "-qmp",
+    "unix:/tmp/comos-qmp-f3ja95m9/qmp,server=on,wait=off"
+  ],
+  "exit_code": 0,
+  "elapsed_seconds": 8.645,
+  "serial_login_prompt": true,
+  "kernel_panic": false,
+  "serial.log": {
+    "sha256": "460399d9d7a09d5074ffce72e0fb0c8faad4405a456b3c594a942266611c675b",
+    "path": "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797370171160139556/qemu-diagnostics/serial.log"
+  },
+  "screen.ppm": {
+    "sha256": "b3345cd1ff34e699f4b3e47e9e8958626e8727356a58fdee2ce723764bd3356a",
+    "path": "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797370171160139556/qemu-diagnostics/screen.ppm"
+  },
+  "rootfs_unchanged": true
+}

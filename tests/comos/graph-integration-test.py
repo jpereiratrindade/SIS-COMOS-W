@@ -23,7 +23,7 @@ def module(name, path):
 
 
 manifest = module('manifest', 'board/comos-w-live/boot-manifest.py')
-driver = module('driver', 'scripts/graph-build-state.py')
+import parts_build as driver
 image = module('image', 'tests/comos/live-image-verify.py')
 
 
@@ -75,19 +75,20 @@ class Integration(unittest.TestCase):
                 with self.assertRaises(ValueError): manifest.active_profile(p)
 
     def test_requested_targets_do_not_clean_base(self):
-        self.assertEqual(driver.commands_for('image', ['make']), [['make']])
+        self.assertEqual(driver.commands_for('assembly', ['make']), [['make']])
         graph = driver.commands_for('graph', ['make'])
-        self.assertEqual(graph, [['make', 'sis-graph-dirclean'], ['make', 'sis-graph'], ['make']])
+        self.assertEqual(graph, [['make', 'sis-graph-dirclean'], ['make', 'sis-graph']])
         self.assertNotIn(['make', 'clean'], graph)
 
     def test_failure_does_not_create_success_receipt(self):
         with tempfile.TemporaryDirectory() as temp:
             out = Path(temp)
+            spec = {'protected': [], 'parts': {'session': {'sources': [], 'depends_on': []}}}
             with self.assertRaises(subprocess.CalledProcessError):
-                driver.run_logged(out, [[sys.executable, '-c', 'raise SystemExit(7)']], os.environ, {})
+                driver.execute_logged(ROOT, out, spec, 'session', [[sys.executable, '-c', 'raise SystemExit(7)']], lambda: None)
             record = json.loads(next((out/'comos-build-evidence').glob('*.json')).read_text())
             self.assertEqual(record['exit_code'], 7)
-            self.assertFalse((out/'.comos-graph-applied.json').exists())
+            self.assertFalse((out/'.comos-session-receipt.json').exists())
 
 
 class Session(unittest.TestCase):

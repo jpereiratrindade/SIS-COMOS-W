@@ -1,9 +1,9 @@
 # SIS-GRAPH — COMOS-W graphical architecture
 
 SIS-GRAPH is the primary graphical development path of SIS-COMOS-W as of
-2026-12-15. The alpha.4 baseline (df3609f) is preserved. Qt is legacy, not the
-active target; its removal from the native image requires a working replacement.
-The COMOS Foundation and existing boot/recovery policy are not changed here.
+2026-12-15. The alpha.4 baseline (df3609f) is preserved. Qt sources, package and native profiles are retired to Git history.
+The active native image uses GRAPH only. Native runtime acceptance is pending;
+see [COMOS-INTEGRATION-EXP01](../docs/comos/workstation/COMOS-INTEGRATION-EXP01.md).
 
 Principles: console before GUI; passive vector representation; explicit
 requests are not authorization; reproducible interaction; recoverable session;
@@ -38,11 +38,12 @@ only the enclosing rectangle; Expose repaints the cached full image. This
 reduces transfer work, not scene rasterization: the CPU still rasterizes the
 whole dirty scene and scans pixels. No timing or performance benefit is claimed.
 
-Next: native Wayland client, wl_shm buffer ownership/release, frame callbacks,
-output scaling and input. Damage history alone is NOT a Wayland buffer manager;
+Native Wayland support is implemented in the candidate described below.
+Output scaling and expanded input handling remain incomplete. Damage history alone is NOT a Wayland buffer manager;
 multiple in-flight buffers must be tracked independently. Subsequent native
 integration must preserve authenticated console recovery, UID boundaries,
-logging and boot compatibility. No native compositor or Wayland support yet.
+logging and boot compatibility. Weston is the temporary native compositor; its operational integration remains
+an acceptance gate.
 
 Historical alpha.1–alpha.4 instructions and evidence gates:
 [docs/HISTORY-alpha1-alpha4.md](docs/HISTORY-alpha1-alpha4.md) (paths and prior
@@ -96,7 +97,7 @@ existing COMOS lifecycle codes 40 (restart workspace), 41 (console), 42 (reboot)
 the option and UID are not authentication or an authority boundary. Never run
 this under a generic host supervisor that interprets these codes as power actions.
 Native integration must ensure cleanup, storage sync and normal init shutdown,
-including compositor lifecycle and loss of the Wayland connection. This patch
-neither installs nor modifies that supervisor or the boot profile. Exit code
+including compositor lifecycle and loss of the Wayland connection. The GRAPH-only native composition installs that supervisor and boot profile;
+see [native boot](docs/NATIVE-BOOT.md). Exit code
 mapping is tested independently; native power operations require QEMU and
 physical validation before use. A host build rejects `--comos-seat`.

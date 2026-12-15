@@ -48,8 +48,9 @@ native-test: test foundation-test
 	$(PYTHON) -B tests/comos/graph-live-policy-test.py
 	$(PYTHON) -B tests/comos/live-boot-test.py
 	$(PYTHON) -B tests/comos/pkg-operational-test.py
+	$(PYTHON) -B tests/comos/graph-integration-test.py
 # SIS-GRAPH is the sole native workstation profile.
-.PHONY: graph-config graph-source graph-build graph-rebuild graph-run graph-inspect
+.PHONY: graph-config graph-source graph-build graph-rebuild graph-run graph-inspect graph-plan graph-session graph-kernel graph-boot graph-assembly graph-migrate-plan graph-migrate graph-reconcile
 graph-config:
 	./scripts/graph-live-build.sh config
 graph-source:
@@ -60,6 +61,22 @@ graph-rebuild:
 	./scripts/graph-live-build.sh rebuild-graph
 graph-inspect:
 	./scripts/graph-live-build.sh inspect
+graph-plan:
+	./scripts/graph-live-build.sh plan
+graph-session:
+	./scripts/graph-live-build.sh session
+graph-kernel:
+	./scripts/graph-live-build.sh kernel
+graph-boot:
+	./scripts/graph-live-build.sh boot
+graph-assembly:
+	./scripts/graph-live-build.sh assembly
+graph-migrate-plan:
+	./scripts/graph-live-build.sh migrate-plan
+graph-migrate:
+	./scripts/graph-live-build.sh migrate
+graph-reconcile:
+	./scripts/graph-live-build.sh reconcile
 graph-run:
 	./scripts/live-w-qemu.sh
 # Old entry points are compatibility aliases, never Qt.

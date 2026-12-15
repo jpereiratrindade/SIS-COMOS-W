@@ -14,7 +14,13 @@ stage=initialization
 spid=''
 owns_seat=0
 seat_busy=0
-event() { printf 'GRAPH: stage=%s %s\n' "$stage" "$*"; }
+diagnostics=0
+event() {
+    printf 'GRAPH: stage=%s %s\n' "$stage" "$*"
+    if [ "$diagnostics" = 1 ]; then
+        printf 'GRAPH: stage=%s %s\n' "$stage" "$*" >/dev/console || :
+    fi
+}
 fallback() { chvt 2 || event 'tty2 switch failed'; }
 finish() {
     rc=$?
@@ -26,12 +32,19 @@ finish() {
     fi
     if [ -n "$spid" ]; then kill "$spid" 2>/dev/null || :; wait "$spid" || :; fi
     fallback
+    if [ "$diagnostics" = 1 ]; then
+        tail -n 160 /run/comos-w/graph-supervisor.log >/dev/console || :
+    fi
     exit "$rc"
 }
 trap finish EXIT
 trap 'exit 1' INT TERM HUP
 fail() { event "FAIL: $*"; exit 1; }
 . /usr/lib/comos/storage.sh
+# Explicit VM/operator diagnostic mode; no shell or additional authority.
+case "$(comos_cmdline_get comos.graph_diagnostics 2>/dev/null || printf off)" in
+    serial) diagnostics=1 ;;
+esac
 stage=boot-policy
 mode=$(comos_cmdline_get comos.seat 2>/dev/null || printf normal)
 case "$mode" in console) event 'console-only requested'; exit 0;; normal|'') :;; *) fail 'invalid seat mode';; esac

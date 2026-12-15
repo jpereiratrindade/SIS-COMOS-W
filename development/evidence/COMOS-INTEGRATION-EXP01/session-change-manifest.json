@@ -1,0 +1,49 @@
+{
+  "activation": "staged-only; not installed into target or running system",
+  "archive": "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/comos-parts/session/1797369270810905973/session.tar",
+  "artifacts": {
+    "session.tar": "b5b95081644a0289832ae81bad81a03f4033b6e549d93800f00e5c6ba13ba395"
+  },
+  "authority": "root supervisor; UID 1000 compositor/client; authenticated UID 1001 recovery",
+  "depends_on": [
+    "graph",
+    "weston",
+    "wayland",
+    "seatd",
+    "foundation-storage",
+    "authenticated-recovery"
+  ],
+  "effective_configs": {
+    "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph/.config": "e5ceafeba46227979e287415a76ec0df05997d893d87d1bce468db484d492f27"
+  },
+  "foundation_commit": "00ec2199e1787f03f50f6e42f33da88c76a356b9",
+  "foundation_dirty": false,
+  "part": "session",
+  "profile": "graph",
+  "schema": "comos.provenance.v1",
+  "source_inputs": {
+    "board/comos-w-graph/comos-graph-session": {
+      "mode": 493,
+      "sha256": "3a6e68dd615a2c8d995d8774b8f3b57298a497846ab9c45c0fb3e7144187087a"
+    },
+    "board/comos-w-graph/comos-graph-start": {
+      "mode": 493,
+      "sha256": "824fca0e1546e484364162b6de2a28cf648f7e4ecf836b056d0aa61a39e9f3f1"
+    },
+    "board/comos-w-seat/rootfs/etc/init.d/S90comos-seat": {
+      "mode": 493,
+      "sha256": "f72a0daa7d91af1679391033e00aba38d3bda6820a5c0cb6b8ae9f839b5ebd9e"
+    },
+    "board/comos-w-seat/rootfs/usr/sbin/comos-seat-cleanup": {
+      "mode": 493,
+      "sha256": "01b8babb1b9f2fb9eba044760921a7fc7f516d3387f25e510a60085d3620b847"
+    },
+    "board/comos-w-seat/rootfs/usr/sbin/comos-seat-loop": {
+      "mode": 493,
+      "sha256": "641488caf40334a3a42752d340fdb56585302dce52891d90f3f723c0f3ed59b3"
+    }
+  },
+  "validation": "content-record-only; no runtime, authenticity or reproducibility acceptance implied",
+  "workstation_commit": "8f4600d32427ed0eed2cbd57618a2b1127a6b118",
+  "workstation_dirty": true
+}
