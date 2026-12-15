@@ -21,23 +21,40 @@ demo:
 rust:
 	mkdir -p build
 	$(RUSTC) --edition=2021 -D warnings -O tools/comos-observe.rs -o build/comos-observe
+	$(RUSTC) --edition=2021 -D warnings -O tools/comos-contract-check.rs -o build/comos-contract-check
 
 test-rust: rust
 	$(RUSTC) --edition=2021 -D warnings --test tools/comos-observe.rs -o build/comos-observe-tests
 	./build/comos-observe-tests
 	./build/comos-observe
+	$(RUSTC) --edition=2021 -D warnings --test tools/comos-contract-check.rs -o build/comos-contract-check-tests
+	./build/comos-contract-check-tests
+	./build/comos-contract-check node-snapshot examples/node-synthetic.json
 
-.PHONY: native-test native-config native-source native-build native-data native-run
-native-test: test
+.PHONY: native-test foundation-test native-config native-source native-build native-data native-run live-config live-source live-build live-run vm-verify
+foundation-test:
+	$(PYTHON) -B tests/comos/foundation-storage-test.py
+	$(PYTHON) -B tests/comos/native-profile-test.py --profile live
+native-test: test foundation-test
 	$(PYTHON) -B tests/comos/native-bridge-test.py
-	$(PYTHON) -B tests/comos/native-profile-test.py
+	$(PYTHON) -B tests/comos/native-profile-test.py --profile qemu
 native-config:
-	./scripts/native-w-build.sh config
+	./scripts/native-w-build.sh --profile qemu config
 native-source:
-	./scripts/native-w-build.sh source
+	./scripts/native-w-build.sh --profile qemu source
 native-build:
-	./scripts/native-w-build.sh build
+	./scripts/native-w-build.sh --profile qemu build
 native-data:
 	./scripts/native-w-data.sh
 native-run:
 	./scripts/native-w-qemu.sh
+live-config:
+	./scripts/native-w-build.sh --profile live config
+live-source:
+	./scripts/native-w-build.sh --profile live source
+live-build:
+	./scripts/native-w-build.sh --profile live build
+live-run:
+	./scripts/live-w-qemu.sh
+vm-verify:
+	$(PYTHON) -B tests/comos/vm-foundation-verify.py

@@ -4,7 +4,29 @@ set -Eeuo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 VERSION=2026.08.1
 BR=$(realpath -m "${BUILDROOT_DIR:-$ROOT/.cache/buildroot-$VERSION}")
-OUT=$(realpath -m "${OUTPUT_DIR:-$ROOT/output/qemu-x86_64-comos-w}")
+
+PROFILE="${PROFILE:-qemu}"
+if [[ "${1:-}" == "--profile" ]]; then
+    PROFILE="${2:-}"
+    shift 2 || { echo "Usage: $0 [--profile qemu|live] {config|source|build}" >&2; exit 2; }
+fi
+
+case "$PROFILE" in
+qemu)
+    DEFCONFIG=comos_w_qemu_x86_64_defconfig
+    DEFAULT_OUT="$ROOT/output/qemu-x86_64-comos-w"
+    ;;
+live)
+    DEFCONFIG=comos_w_live_x86_64_defconfig
+    DEFAULT_OUT="$ROOT/output/live-uefi-x86_64-comos-w"
+    ;;
+*)
+    echo "Unsupported profile: $PROFILE (expected qemu or live)" >&2
+    exit 2
+    ;;
+esac
+
+OUT=$(realpath -m "${OUTPUT_DIR:-$DEFAULT_OUT}")
 [[ "$OUT" != "$ROOT" && "$OUT" != "$BR" && "$OUT" != / ]] || exit 2
 if [[ ! -f "$BR/Makefile" ]]; then
     [[ ! -e "$BR" ]] || { echo "Not a Buildroot source directory: $BR" >&2; exit 1; }
@@ -14,11 +36,36 @@ fi
 grep -qx "export BR2_VERSION := $VERSION" "$BR/Makefile" || { echo "Buildroot $VERSION required" >&2; exit 1; }
 args=(-C "$BR" "O=$OUT" "BR2_EXTERNAL=$ROOT")
 check() {
-    python3 "$ROOT/tests/comos/native-profile-test.py" --config "$OUT/.config" --root "$ROOT"
+    python3 "$ROOT/tests/comos/native-profile-test.py" --profile "$PROFILE" --config "$OUT/.config" --root "$ROOT"
 }
 case "${1:-}" in
-config) [[ ! -e "$OUT/.config" ]] || { echo 'Existing config: validate or choose fresh OUTPUT_DIR'; check; exit; }; make "${args[@]}" comos_w_qemu_x86_64_defconfig; check ;;
-source) check; make "${args[@]}" source ;;
-build) check; make "${args[@]}" -j"${JOBS:-4}"; check; test -s "$OUT/images/bzImage"; test -s "$OUT/images/rootfs.ext4"; (cd "$OUT/images" && sha256sum bzImage rootfs.ext4 > COMOS-W-SHA256SUMS); echo "Images: $OUT/images" ;;
-*) echo "Usage: $0 {config|source|build}" >&2; exit 2 ;;
+config)
+    [[ ! -e "$OUT/.config" ]] || { echo 'Existing config: validate or choose fresh OUTPUT_DIR'; check; exit; }
+    make "${args[@]}" "$DEFCONFIG"
+    check
+    ;;
+source)
+    check
+    make "${args[@]}" source
+    ;;
+build)
+    check
+    make "${args[@]}" -j"${JOBS:-4}"
+    check
+    if [[ "$PROFILE" == "qemu" ]]; then
+        test -s "$OUT/images/bzImage"
+        test -s "$OUT/images/rootfs.ext4"
+        (cd "$OUT/images" && sha256sum bzImage rootfs.ext4 > COMOS-W-SHA256SUMS)
+    else
+        test -s "$OUT/images/bzImage"
+        test -s "$OUT/images/rootfs.ext4"
+        test -s "$OUT/images/disk.img"
+        test -s "$OUT/images/COMOS-W-LIVE-SHA256SUMS"
+    fi
+    echo "Images ($PROFILE): $OUT/images"
+    ;;
+*)
+    echo "Usage: $0 [--profile qemu|live] {config|source|build}" >&2
+    exit 2
+    ;;
 esac

@@ -1,0 +1,39 @@
+image efi-part.vfat {
+	vfat {
+		file EFI {
+			image = "efi-part/EFI"
+		}
+
+		file bzImage {
+			image = "bzImage"
+		}
+	}
+
+	size = 32736K # 32MB - 32KB
+}
+
+image disk.img {
+	hdimage {
+		partition-table-type = "gpt"
+	}
+
+	partition boot {
+		image = "efi-part.vfat"
+		partition-type-uuid = U
+		offset = 32K
+		bootable = true
+	}
+
+	partition comos-w-root {
+		partition-type-uuid = 4f68bce3-e8cd-4db1-96e7-fbcaf984b709
+		partition-uuid = @ROOT_PARTUUID@
+		image = "rootfs.ext2"
+	}
+
+	partition comos-w-data {
+		partition-type-uuid = 0fc63daf-8483-4772-8e79-3d69d8477de4
+		partition-uuid = @DATA_PARTUUID@
+		image = "comos-w-live-data.ext4"
+	}
+}
+

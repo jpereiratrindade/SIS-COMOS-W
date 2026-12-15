@@ -1,0 +1,19 @@
+set default="0"
+set timeout="5"
+
+serial --unit=0 --speed=115200 --word=8 --parity=no --stop=1
+terminal_input console serial
+terminal_output console serial
+
+menuentry "COMOS-W Live UEFI (volatile RAM session - read-only media)" {
+    linux /bzImage root=PARTUUID=@ROOT_PARTUUID@ rootwait ro console=tty0 console=ttyS0,115200n8
+}
+
+menuentry "COMOS-W Live UEFI (USB persistent data partition)" {
+    linux /bzImage root=PARTUUID=@ROOT_PARTUUID@ rootwait ro comos.data_partuuid=@DATA_PARTUUID@ console=tty0 console=ttyS0,115200n8
+}
+
+menuentry "COMOS-W Live UEFI (console diagnostics only)" {
+    linux /bzImage root=PARTUUID=@ROOT_PARTUUID@ rootwait ro comos.seat=console console=tty0 console=ttyS0,115200n8
+}
+

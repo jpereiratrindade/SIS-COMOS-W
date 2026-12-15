@@ -1,0 +1,5 @@
+NAME="SIS-COMOS-W"
+ID=comos-w
+VERSION_ID="0.2.0-dev-live-uefi"
+PRETTY_NAME="SIS-COMOS-W Live UEFI (offline)"
+

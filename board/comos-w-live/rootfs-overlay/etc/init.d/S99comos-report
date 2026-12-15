@@ -1,0 +1,17 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+# Print bounded sanitized operational report at end of init.
+set -eu
+
+case "${1:-}" in
+start)
+    printf '\n=== COMOS-W-LIVE-BOOT-REPORT ===\n'
+    /usr/bin/comos-status || :
+    printf '=== /local/memory ===\n'
+    /usr/bin/comos-w --inspect /local/memory || :
+    printf '=== END COMOS-W-LIVE-BOOT-REPORT ===\n'
+    ;;
+stop) ;;
+*) exit 2 ;;
+esac
+
