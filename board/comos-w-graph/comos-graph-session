@@ -1,8 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-only
-# Run both compositor and client as the dedicated, unprivileged seat UID.
+# Both compositor and client use the dedicated unprivileged seat UID.
 set -eu
-[ "$(id -u)" = 1000 ] || exit 1
+[ "$(id -u)" = 1000 ] || { echo 'GRAPH-SESSION: refused UID' >&2; exit 1; }
 umask 077
 export HOME=/data/workstation
 export XDG_RUNTIME_DIR=/run/comos-w/user
@@ -10,19 +10,45 @@ export XDG_STATE_HOME="$HOME/.local/state"
 export SIS_GRAPH_FONT=/usr/share/fonts/dejavu/DejaVuSans.ttf
 export LIBSEAT_BACKEND=seatd
 export WAYLAND_DISPLAY=comos-graph
-cd "$HOME"
-weston --no-config --backend=drm --renderer=pixman --shell=kiosk --socket="$WAYLAND_DISPLAY" --idle-time=0 --log="$XDG_RUNTIME_DIR/weston.log" &
-wpid=$!
-finish() { kill "$wpid" 2>/dev/null || :; }
+wpid=''
+cpid=''
+finish() {
+    rc=$?
+    trap - EXIT
+    if [ -n "$cpid" ]; then kill "$cpid" 2>/dev/null || :; wait "$cpid" || :; fi
+    if [ -n "$wpid" ]; then kill "$wpid" 2>/dev/null || :; wait "$wpid" || :; fi
+    echo "GRAPH-SESSION: exit=$rc" >&2
+    exit "$rc"
+}
 trap finish EXIT
 trap 'exit 1' INT TERM HUP
+fail() { echo "GRAPH-SESSION: FAIL: $*" >&2; exit 1; }
+[ -d "$XDG_RUNTIME_DIR" ] && [ ! -L "$XDG_RUNTIME_DIR" ] && [ "$(stat -c '%u:%g:%a' "$XDG_RUNTIME_DIR")" = 1000:1000:700 ] || fail 'invalid private runtime directory'
+[ -x /usr/bin/sis-graph-wayland ] || fail 'missing client executable'
+command -v weston >/dev/null || fail 'missing Weston'
+[ -f "$SIS_GRAPH_FONT" ] || fail 'missing font'
+cd "$HOME" || fail 'workstation data unavailable'
+echo 'GRAPH-SESSION: launching Weston drm/pixman/kiosk' >&2
+# Default Weston logging goes to stderr, retained by the root supervisor.
+weston --no-config --backend=drm --renderer=pixman --shell=kiosk --socket="$WAYLAND_DISPLAY" --idle-time=0 &
+wpid=$!
 for i in $(seq 1 15); do
-    kill -0 "$wpid" 2>/dev/null || exit 1
+    kill -0 "$wpid" 2>/dev/null || fail 'Weston exited before socket readiness'
     [ ! -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ] || break
     sleep 1
 done
-[ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ] || exit 1
+[ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ] || fail 'Weston socket timeout'
+echo 'GRAPH-SESSION: compositor socket ready; launching SIS-GRAPH' >&2
+/usr/bin/sis-graph-wayland --fullscreen --comos-seat &
+cpid=$!
+while kill -0 "$cpid" 2>/dev/null; do
+    kill -0 "$wpid" 2>/dev/null || fail 'Weston died during session'
+    sleep 1
+done
 rc=0
-/usr/bin/sis-graph-wayland --fullscreen --comos-seat || rc=$?
-# Root supervisor drains the entire dedicated UID before interpreting rc.
+wait "$cpid" || rc=$?
+cpid=''
+kill -0 "$wpid" 2>/dev/null || fail 'compositor lost before client completion'
+echo "GRAPH-SESSION: client exit=$rc" >&2
+# Only the root supervisor may interpret these lifecycle codes.
 exit "$rc"

@@ -3,20 +3,33 @@
 # OVMF UEFI launcher for COMOS-W Live image (offline, non-destructive).
 set -Eeuo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-OUT=$(realpath -m "${OUTPUT_DIR:-$ROOT/output/live-uefi-x86_64-comos-w}")
+PROFILE=graph
 
 HEADLESS=0
 CONTROL_DISK=0
 TRANSPORT=virtio
-for arg in "$@"; do
-    case "$arg" in
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --profile)
+            [[ $# -ge 2 ]] || { echo 'Missing --profile graph|qt-live' >&2; exit 2; }
+            PROFILE=$2; shift ;;
         --headless) HEADLESS=1 ;;
         --control-disk) CONTROL_DISK=1 ;;
         --usb2) TRANSPORT=usb2 ;;
         --usb3) TRANSPORT=usb3 ;;
-        *) echo "Unsupported option: $arg (allowed: --headless, --control-disk, --usb2, --usb3)" >&2; exit 2 ;;
+        *) echo "Unsupported option: $1 (allowed: --profile graph|qt-live, --headless, --control-disk, --usb2, --usb3)" >&2; exit 2 ;;
     esac
+    shift
 done
+case "$PROFILE" in
+    graph) DEFAULT_OUT="$ROOT/output/live-uefi-x86_64-comos-w-graph" ;;
+    qt-live) DEFAULT_OUT="$ROOT/output/live-uefi-x86_64-comos-w" ;;
+    *) echo 'Unknown profile (expected graph or qt-live)' >&2; exit 2 ;;
+esac
+OUT=$(realpath -m "${OUTPUT_DIR:-$DEFAULT_OUT}")
+[[ -f "$OUT/images/COMOS-W-LIVE-PROFILE.txt" && $(cat "$OUT/images/COMOS-W-LIVE-PROFILE.txt") == "$PROFILE" ]] || {
+    echo "Image profile missing or mismatched; expected $PROFILE in $OUT/images" >&2; exit 1;
+}
 
 find_ovmf_pair() {
     for pair in \
@@ -38,6 +51,7 @@ OVMF_VARS_SRC=${PAIR#*:}
 
 cd "$OUT/images"
 sha256sum -c COMOS-W-LIVE-SHA256SUMS
+PATH="$OUT/host/bin:$OUT/host/sbin:$PATH" python3 -B "$ROOT/tests/comos/live-image-verify.py" "$OUT/images" --profile "$PROFILE"
 [[ -f disk.img && -s disk.img && ! -L disk.img ]] || { echo "Missing regular disk.img" >&2; exit 1; }
 
 TMP_VARS=$(mktemp "$OUT/images/.ovmf-vars.XXXXXX.fd")

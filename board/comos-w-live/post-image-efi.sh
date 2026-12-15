@@ -7,6 +7,14 @@ ROOT_DIR=$(CDPATH= cd -- "$BOARD_DIR/../.." && pwd)
 PATH="$HOST_DIR/bin:$HOST_DIR/sbin:$PATH"
 export PATH
 
+PROFILE=qt-live
+BOOT_DEFAULT=0
+if grep -Fxq 'BR2_PACKAGE_SIS_GRAPH=y' "$BR2_CONFIG"; then
+    PROFILE=graph
+    BOOT_DEFAULT=1
+fi
+printf '%s\n' "$PROFILE" > "$BINARIES_DIR/COMOS-W-LIVE-PROFILE.txt"
+
 [ -f "$BINARIES_DIR/rootfs.ext2" ] || { echo "Missing rootfs.ext2" >&2; exit 1; }
 [ -f "$BINARIES_DIR/bzImage" ] || { echo "Missing bzImage" >&2; exit 1; }
 [ -d "$BINARIES_DIR/efi-part/EFI/BOOT" ] || { echo "Missing efi-part/EFI/BOOT" >&2; exit 1; }
@@ -36,6 +44,7 @@ rm -rf -- "$DATA_STAGE"
 
 sed -e "s/@ROOT_PARTUUID@/${ROOT_PARTUUID}/g" \
     -e "s/@DATA_PARTUUID@/${DATA_PARTUUID}/g" \
+    -e "s/set default=\"0\"/set default=\"${BOOT_DEFAULT}\"/" \
     "$BOARD_DIR/grub-efi.cfg.in" > "$BINARIES_DIR/efi-part/EFI/BOOT/grub.cfg"
 
 # Size the FAT image for both kernel and compressed RAM root, with headroom.
@@ -60,11 +69,11 @@ EOF
 
 (
     cd "$BINARIES_DIR"
-    sha256sum bzImage rootfs.ext4 comos-w-live-data.ext4 comos-w-ram.cpio.gz disk.img LIVE-PARTUUIDS.txt > COMOS-W-LIVE-SHA256SUMS
+    sha256sum bzImage rootfs.ext4 comos-w-live-data.ext4 comos-w-ram.cpio.gz disk.img LIVE-PARTUUIDS.txt COMOS-W-LIVE-PROFILE.txt > COMOS-W-LIVE-SHA256SUMS
 )
 
 # Read the generated disk, not just the staging directory.
-python3 "$ROOT_DIR/tests/comos/live-image-verify.py" "$BINARIES_DIR"
+python3 "$ROOT_DIR/tests/comos/live-image-verify.py" "$BINARIES_DIR" --profile "$PROFILE"
 python3 "$BOARD_DIR/boot-manifest.py" --root "$ROOT_DIR" --build "$BUILD_DIR" \
     --config "$BR2_CONFIG" --images "$BINARIES_DIR"
 (cd "$BINARIES_DIR" && sha256sum COMOS-W-BOOT-MANIFEST.json >> COMOS-W-LIVE-SHA256SUMS)

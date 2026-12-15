@@ -84,10 +84,12 @@ def compare_partition(disk, part, source):
             remaining -= n
 
 
-def grub_policy(text, root, data):
+def grub_policy(text, root, data, profile='qt-live'):
+    need(profile in ('graph', 'qt-live'), 'unknown image profile')
     need('@ROOT_PARTUUID@' not in text and '@DATA_PARTUUID@' not in text, 'unresolved GRUB token')
     blocks = re.findall(r'menuentry "([^"]+)"\s*\{([^}]+)\}', text)
-    need(len(blocks) == 6 and 'set default="0"' in text, 'unexpected GRUB menu')
+    default = '1' if profile == 'graph' else '0'
+    need(len(blocks) == 6 and f'set default="{default}"' in text, 'unexpected GRUB menu/default for profile')
     for i, (name, body) in enumerate(blocks):
         linux = next((l.split() for l in body.splitlines() if l.strip().startswith('linux ')), [])
         need(linux[:2] == ['linux', '/bzImage'] and 'ro' in linux, f'{name}: unsafe linux line')
@@ -141,7 +143,12 @@ def verify_ram_payload(archive, rootfs):
     need(root_hash == sha(rootfs), 'embedded rootfs bytes differ')
 
 
-def verify(images):
+def verify(images, profile=None):
+    marker = images / 'COMOS-W-LIVE-PROFILE.txt'
+    detected = marker.read_text().strip() if marker.is_file() else 'qt-live'
+    if profile is not None:
+        need(marker.is_file() and detected == profile, 'missing or mismatched image profile marker')
+    need(detected in ('graph', 'qt-live'), 'unknown image profile')
     disk = images / 'disk.img'
     esp, root, data = partitions(disk)
     need([p[0] for p in (esp, root, data)] == ['c12a7328-f81f-11d2-ba4b-00a0c93ec93b', '4f68bce3-e8cd-4db1-96e7-fbcaf984b709', '0fc63daf-8483-4772-8e79-3d69d8477de4'], 'wrong GPT partition types')
@@ -158,12 +165,13 @@ def verify(images):
             need(local.stat().st_size > 0, f'empty ESP file: {path}')
             if path in ('bzImage', 'comos-w-ram.cpio.gz'):
                 need(sha(local) == sha(images/path), f'ESP payload mismatch: {path}')
-        grub_policy((temp/'grub.cfg').read_text(), root[1], data[1])
+        grub_policy((temp/'grub.cfg').read_text(), root[1], data[1], detected)
     print('PASS: final disk GPT, root/data bytes, EFI payloads and GRUB policy')
 
 
 if __name__ == '__main__':
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('images', type=Path)
+    p.add_argument('--profile', choices=['graph', 'qt-live'])
     a = p.parse_args()
-    verify(a.images.resolve())
+    verify(a.images.resolve(), a.profile)
