@@ -1,0 +1,12 @@
+{
+  "schema": "comos.node.snapshot.v1",
+  "node_id": "00000000000000000000000000000001",
+  "hostname": "synthetic-node",
+  "kernel": "6.18.7",
+  "arch": "x86_64",
+  "boot_id": "00000000-0000-0000-0000-000000000001",
+  "captured_unix": 1790000000,
+  "cpu_online": 4,
+  "ram_pages": 4194304,
+  "page_bytes": 4096
+}
