@@ -1,4 +1,64 @@
-# SIS-GRAPH — GRAPH-EXP00-A
+# SIS-GRAPH — Vector and Window Foundation (v0.1.0-alpha.2)
+
+Incremental development of the SIS interaction core. This patch requires the
+six files from graph-v0.1.0-alpha.1 (user commit a582b5d). All changes stay in
+`experiments/sis-graph/` to avoid touching the parallel COMOS-W hardening work.
+The directory name is retained for compatibility; no new experimental branch
+is required. No Qt or privileged operations.
+
+## Architecture and current capabilities
+
+The interaction reducer feeds a passive display list: closed or open filled
+paths (move, line, cubic Bezier, close), RGBA, even-odd fill and ordered
+source-over compositing on opaque white. The same list is rasterized by the
+SIS CPU renderer, serialized as JSON and SVG, or consumed by an optional
+PyCairo reference adapter producing PNG, PDF and SVG. The native X11 host
+presents SIS raster output in one resizable window on X11 or XWayland, with
+mouse presses/releases, focus-loss events, keyboard navigation and menu
+confirmation. It is not a window manager or compositor. The OS hosts this
+window; internal panels are still tiled regions, not independently managed
+windows. Requests are printed only; no real operations are executed.
+
+The current text is a small built-in uppercase geometric alphabet; no
+Unicode shaping, editor, ANSI terminal, GPU or native Wayland/DRM backend.
+The CPU renderer uses fixed-step curve flattening and pixel-center sampling
+without antialiasing. Bounded dimensions and command counts are not a guarantee
+of real-time execution for arbitrary complex scenes. Do not expose it to
+untrusted remote content. The X11 smoke sends synthetic X events under Xvfb;
+physical input, XWayland, multi-monitor, performance and recovery remain to be
+validated separately. Cairo is a reference adapter, not the default renderer.
+
+## Build on Fedora
+
+Install missing development dependencies in the development environment, not
+in the immutable base OS: `gcc-c++ cmake libX11-devel python3-cairo xorg-x11-server-Xvfb xorg-x11-xauth`.
+Run the following from the repository root in a graphical user session:
+
+```sh
+cmake -S experiments/sis-graph -B /tmp/sis-graph-alpha2-build -DCMAKE_BUILD_TYPE=Release -DSIS_GRAPH_CXX26=ON
+cmake --build /tmp/sis-graph-alpha2-build -j2
+ctest --test-dir /tmp/sis-graph-alpha2-build --output-on-failure
+/tmp/sis-graph-alpha2-build/sis-graph-window
+```
+
+Click SYSTEM repeatedly, use F1, Esc, Tab, arrows, Enter, Y/N; Ctrl+Q closes
+the host window. On a Wayland desktop this host requires XWayland and DISPLAY.
+For a headless build use `-DSIS_GRAPH_X11=OFF`. The Xvfb and PyCairo tests are
+registered only when dependencies are present; inspect CTest's actual test count.
+
+```sh
+/tmp/sis-graph-alpha2-build/sis-graph-export /tmp/sis-graph-output menu
+python3 -B experiments/sis-graph/tools/cairo_export.py /tmp/sis-graph-output/workspace.json /tmp/sis-graph-output
+```
+
+Outputs: workspace.json, workspace.svg, workspace.ppm, cairo.png, cairo.svg,
+cairo.pdf. Export to a dedicated directory; existing output filenames are
+replaced. The reference adapter uses the same vector paths, but raster edge
+antialiasing differs. Next: explicit window/surface registry, stacking,
+focus, moving/resizing, native Wayland adapter, typography and COMOS integration.
+
+## Historical foundation (alpha.1)
+
 
 Experimental interaction core, independent of Qt, graphics, network, storage and COMOS Foundation. Additive patch for SIS-COMOS-W; no changes to existing source, Buildroot, submodules or runtime. Based on remote `main` inspected at `5bad3f7ec4b44e0c07172c4904bf0a01359f8304`; no dependency on that commit's files.
 

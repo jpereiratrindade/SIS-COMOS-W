@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: GPL-3.0-only
+#include "sis/graph/vector.hpp"
+#include <X11/Xlib.h>
+#include <X11/Xutil.h>
+#include <X11/keysym.h>
+#include <array>
+#include <cstdlib>
+#include <iostream>
+#include <memory>
+#include <optional>
+#include <stdexcept>
+#include <string>
+
+namespace {
+using namespace sis::graph;
+struct DisplayCloser {void operator()(Display* d) const {if(d)XCloseDisplay(d);}};
+struct ImageCloser {void operator()(XImage* i) const {if(i)XDestroyImage(i);}};
+unsigned long pack(unsigned v,unsigned long mask){if(!mask)return 0;unsigned shift=0;while((mask&1UL)==0){mask>>=1;++shift;}return ((static_cast<unsigned long>(v)*mask+127)/255)<<shift;}
+class WindowHost {
+ std::unique_ptr<Display,DisplayCloser> display{XOpenDisplay(nullptr)};
+ int screen{};Window win{};GC gc{};Atom wm_delete{},wm_protocols{},smoke_end{};
+ int width=960,height=528;State state=initial(cells(width,height));std::string status;
+ unsigned requests=0,opens=0,closes=0;bool running=true,dirty=true;
+ std::unique_ptr<XImage,ImageCloser> cached;
+ void dispatch(const Event& e){const auto before=state.overlay;auto t=reduce(state,e);if(!invariant(t.state))throw std::runtime_error("invalid reducer state");dirty=dirty||t.state!=state;state=t.state;
+  if(before!=state.overlay){if(state.overlay==Overlay::menu)++opens;if(before==Overlay::menu)++closes;}
+  if(t.request){++requests;status="REQUEST: "+std::string(name(t.request->operation));dirty=true;std::cout<<status<<" (not executed)"<<std::endl;}}
+ void draw(){auto* d=display.get();if(dirty||!cached){const auto img=rasterize(workspace(state,width,height,status));auto* visual=DefaultVisual(d,screen);
+  if(visual->c_class!=TrueColor)throw std::runtime_error("TrueColor display required");
+  std::unique_ptr<XImage,ImageCloser> xi(XCreateImage(d,visual,static_cast<unsigned>(DefaultDepth(d,screen)),ZPixmap,0,nullptr,static_cast<unsigned>(width),static_cast<unsigned>(height),32,0));
+  if(!xi||xi->bytes_per_line<=0)throw std::runtime_error("XCreateImage failed");
+  xi->data=static_cast<char*>(std::calloc(static_cast<std::size_t>(xi->bytes_per_line),static_cast<std::size_t>(height)));if(!xi->data)throw std::bad_alloc();
+  std::array<unsigned long,256> r{},g{},b{};for(unsigned i=0;i<256;++i){r[i]=pack(i,visual->red_mask);g[i]=pack(i,visual->green_mask);b[i]=pack(i,visual->blue_mask);}
+  std::size_t n=0;for(int y=0;y<height;++y)for(int x=0;x<width;++x){const auto p=img.pixels[n++];XPutPixel(xi.get(),x,y,r[p.r]|g[p.g]|b[p.b]);}
+  cached=std::move(xi);dirty=false;}
+  XPutImage(d,win,gc,cached.get(),0,0,0,0,static_cast<unsigned>(width),static_cast<unsigned>(height));XFlush(d);
+ }
+ void key(XKeyEvent& e){const KeySym sym=XLookupKeysym(&e,0);if((e.state&ControlMask)&&sym==XK_q){running=false;return;}std::optional<Key> k;
+  switch(sym){case XK_F1:k=Key::menu;break;case XK_Escape:k=Key::escape;break;case XK_Tab:k=(e.state&ShiftMask)?Key::previous:Key::next;break;case XK_Down:k=Key::next;break;case XK_Up:k=Key::previous;break;case XK_Return:case XK_KP_Enter:k=Key::activate;break;case XK_y:k=Key::yes;break;case XK_n:k=Key::no;break;default:break;}if(k)dispatch(KeyEvent{*k});}
+ void send_click(int x,int y){for(int type:{ButtonPress,ButtonRelease}){XEvent ev{};ev.xbutton.type=type;ev.xbutton.display=display.get();ev.xbutton.window=win;ev.xbutton.root=RootWindow(display.get(),screen);ev.xbutton.button=Button1;ev.xbutton.x=x;ev.xbutton.y=y;ev.xbutton.same_screen=True;XSendEvent(display.get(),win,False,type==ButtonPress?ButtonPressMask:ButtonReleaseMask,&ev);}}
+ void send_key(KeySym sym){XEvent ev{};ev.xkey.type=KeyPress;ev.xkey.display=display.get();ev.xkey.window=win;ev.xkey.root=RootWindow(display.get(),screen);ev.xkey.keycode=XKeysymToKeycode(display.get(),sym);ev.xkey.same_screen=True;XSendEvent(display.get(),win,False,KeyPressMask,&ev);}
+ void enqueue_smoke(){for(int i=0;i<10;++i){send_click(10,10);send_click(10,10);}send_key(XK_F1);send_key(XK_Return);send_key(XK_F1);send_key(XK_Down);send_key(XK_Down);send_key(XK_Return);send_key(XK_n);XEvent ev{};ev.xclient.type=ClientMessage;ev.xclient.display=display.get();ev.xclient.window=win;ev.xclient.message_type=smoke_end;ev.xclient.format=32;XSendEvent(display.get(),win,False,0,&ev);XFlush(display.get());}
+ public:
+ WindowHost(){if(!display)throw std::runtime_error("No X display; use graphical session with X11/XWayland or sis-graph-export");auto* d=display.get();screen=DefaultScreen(d);win=XCreateSimpleWindow(d,RootWindow(d,screen),0,0,static_cast<unsigned>(width),static_cast<unsigned>(height),0,0,WhitePixel(d,screen));if(!win)throw std::runtime_error("window creation failed");gc=XCreateGC(d,win,0,nullptr);if(!gc)throw std::runtime_error("GC creation failed");XStoreName(d,win,"SIS-GRAPH / COMOS");XSelectInput(d,win,ExposureMask|StructureNotifyMask|KeyPressMask|ButtonPressMask|ButtonReleaseMask|FocusChangeMask);
+  wm_delete=XInternAtom(d,"WM_DELETE_WINDOW",False);wm_protocols=XInternAtom(d,"WM_PROTOCOLS",False);smoke_end=XInternAtom(d,"SIS_GRAPH_SMOKE_END",False);XSetWMProtocols(d,win,&wm_delete,1);
+  XSizeHints hints{};hints.flags=PMinSize|PMaxSize;hints.min_width=288;hints.min_height=198;hints.max_width=max_dimension;hints.max_height=max_dimension;XSetWMNormalHints(d,win,&hints);XMapWindow(d,win);XFlush(d);}
+ ~WindowHost(){if(gc)XFreeGC(display.get(),gc);if(win)XDestroyWindow(display.get(),win);}
+ int run(bool smoke){auto* d=display.get();bool injected=false;bool smoke_pass=false;while(running){XEvent e{};XNextEvent(d,&e);bool paint=false;switch(e.type){case MapNotify:if(smoke&&!injected){injected=true;enqueue_smoke();}break;
+ case Expose:paint=e.xexpose.count==0;break;case ConfigureNotify:{const int w=e.xconfigure.width,h=e.xconfigure.height;if(w!=width||h!=height){if(w<1||h<1||w>max_dimension||h>max_dimension)throw std::runtime_error("unsupported window dimensions");width=w;height=h;dispatch(Resize{cells(w,h)});dirty=true;paint=true;}break;}
+ case ButtonPress:if(e.xbutton.button==Button1)dispatch(PointerDown{pointer_cell(e.xbutton.x,e.xbutton.y)});break;
+ case ButtonRelease:if(e.xbutton.button==Button1)dispatch(PointerUp{pointer_cell(e.xbutton.x,e.xbutton.y)});break;
+ case FocusOut:dispatch(FocusLost{});break;case KeyPress:key(e.xkey);break;
+ case ClientMessage:if(e.xclient.message_type==wm_protocols&&static_cast<Atom>(e.xclient.data.l[0])==wm_delete)running=false;else if(smoke&&e.xclient.message_type==smoke_end){smoke_pass=opens==12&&closes==12&&requests==1&&state.overlay==Overlay::none;running=false;}break;
+ case DestroyNotify:win=0;running=false;break;default:break;}
+ if(running&&(paint||dirty))draw();}
+ if(smoke){std::cout<<"X11 event smoke: opens="<<opens<<" closes="<<closes<<" requests="<<requests<<'\n';return smoke_pass?0:1;}return 0;}
+};
+}
+int main(int argc,char** argv){if(argc>2||(argc==2&&std::string(argv[1])!="--smoke")){std::cerr<<"usage: sis-graph-window [--smoke]\n";return 2;}try{WindowHost host;return host.run(argc==2);}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}
