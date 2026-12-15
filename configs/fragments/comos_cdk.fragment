@@ -1,0 +1,17 @@
+# Optional COMOS Development Kit (CDK) Buildroot fragment
+# Shared between COMOS-W and COMOS-S when local target development tools are desired.
+# Note: Buildroot 2026.08.1 provides host cross-compilers (no BR2_PACKAGE_GCC_TARGET
+# or target rustc/ninja packages); target C/C++/Rust compilers are staged into the
+# authorized executable dev area (<dev_root>/toolchains/) via relocatable CDK bundles.
+BR2_PACKAGE_COMOS_CDK=y
+BR2_PACKAGE_GIT=y
+BR2_PACKAGE_MAKE=y
+BR2_PACKAGE_CMAKE=y
+BR2_PACKAGE_GDB=y
+BR2_PACKAGE_GDB_DEBUGGER=y
+BR2_PACKAGE_STRACE=y
+BR2_PACKAGE_BINUTILS=y
+BR2_PACKAGE_PKGCONF=y
+BR2_PACKAGE_PATCH=y
+BR2_PACKAGE_DIFFUTILS=y
+

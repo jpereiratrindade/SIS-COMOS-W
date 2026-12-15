@@ -22,6 +22,7 @@ rust:
 	mkdir -p build
 	$(RUSTC) --edition=2021 -D warnings -O tools/comos-observe.rs -o build/comos-observe
 	$(RUSTC) --edition=2021 -D warnings -O tools/comos-contract-check.rs -o build/comos-contract-check
+	$(RUSTC) --edition=2021 -D warnings -O tools/comos-dev-policy.rs -o build/comos-dev-policy
 
 test-rust: rust
 	$(RUSTC) --edition=2021 -D warnings --test tools/comos-observe.rs -o build/comos-observe-tests
@@ -30,14 +31,22 @@ test-rust: rust
 	$(RUSTC) --edition=2021 -D warnings --test tools/comos-contract-check.rs -o build/comos-contract-check-tests
 	./build/comos-contract-check-tests
 	./build/comos-contract-check node-snapshot examples/node-synthetic.json
+	$(RUSTC) --edition=2021 -D warnings --test tools/comos-dev-policy.rs -o build/comos-dev-policy-tests
+	./build/comos-dev-policy-tests
 
-.PHONY: native-test foundation-test native-config native-source native-build native-data native-run live-config live-source live-build live-run vm-verify
+.PHONY: native-test foundation-test host-ui host-ui-test native-config native-source native-build native-data native-run live-config live-source live-build live-run vm-verify
 foundation-test:
 	$(PYTHON) -B tests/comos/foundation-storage-test.py
 	$(PYTHON) -B tests/comos/native-profile-test.py --profile live
 native-test: test foundation-test
 	$(PYTHON) -B tests/comos/native-bridge-test.py
+	$(PYTHON) -B tests/comos/dev-workspace-test.py
 	$(PYTHON) -B tests/comos/native-profile-test.py --profile qemu
+host-ui:
+	cmake -S native -B build/native-ui
+	cmake --build build/native-ui -j1
+host-ui-test: host-ui
+	$(PYTHON) -B tests/comos/native-ui-smoke-test.py
 native-config:
 	./scripts/native-w-build.sh --profile qemu config
 native-source:

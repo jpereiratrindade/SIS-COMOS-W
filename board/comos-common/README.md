@@ -53,6 +53,13 @@ Invariantes do volume persistente (`/data`):
 
 Em armazenamento `READY`, persiste `/data/identity/node.id` (`0:0`, `0644`, 33 bytes = 32 hex minúsculos + `\n`), gerado uma única vez por instalação a partir de `/proc/sys/kernel/random/uuid`. Se corrompido, falha fechado sem sobrescrever. Compatível com o campo `node_id` de `comos.node.snapshot.v1`.
 
+### 4. Área executável de desenvolvimento (`comos.devarea.state.v1` em `/run/comos/devarea.state`)
+
+Separada do rootfs protegido (`ro`) e dos dados de usuário (`/data` com `noexec`):
+- Montada em `/opt/comos-dev` por `/usr/sbin/comos-devarea-mount` (via `comos.dev_partuuid=<UUID>`, `/etc/comos/devarea.conf` ou `/dev/vdc` em VM).
+- Opções: `ext4`, `rw,nosuid,nodev` (permite execução controlada sem `suid`/`dev`, sem `mkfs` automático no boot e sem colisão com `/` ou `/data`).
+- Layout: `.comos-dev-layout` (arquivo regular 18 bytes `COMOS_DEV_AREA_V1\n`), `/opt/comos-dev` (`0:0:755`), `/opt/comos-dev/projects` (`1000:1000:700`), `/opt/comos-dev/toolchains` (`0:0:755`).
+
 ## Consumo pelo `COMOS-S`
 
 O perfil Server pode invocar `board/comos-common/install-foundation.sh "$TARGET" "<perfil>"` no seu `post-build.sh` após prover `/etc/comos/profile.conf`.
