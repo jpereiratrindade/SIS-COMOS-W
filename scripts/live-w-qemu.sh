@@ -3,7 +3,9 @@
 # OVMF UEFI launcher for COMOS-W Live image (offline, non-destructive).
 set -Eeuo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-OUT=$(realpath -m "${OUTPUT_DIR:-$ROOT/output/live-uefi-x86_64-comos-w}")
+OUT=$(realpath -m "${OUTPUT_DIR:-$ROOT/output/live-uefi-x86_64-comos-w-graph}")
+[[ "$OUT" == "$ROOT/output/live-uefi-x86_64-comos-w-graph" ]] || { echo "Refusing non-GRAPH output: $OUT" >&2; exit 2; }
+python3 -B "$ROOT/tests/comos/graph-live-policy.py" "$OUT/.config"
 
 HEADLESS=0
 CONTROL_DISK=0
@@ -39,6 +41,19 @@ OVMF_VARS_SRC=${PAIR#*:}
 cd "$OUT/images"
 sha256sum -c COMOS-W-LIVE-SHA256SUMS
 [[ -f disk.img && -s disk.img && ! -L disk.img ]] || { echo "Missing regular disk.img" >&2; exit 1; }
+python3 -B - <<'PY'
+import hashlib, json
+from pathlib import Path
+p = Path("COMOS-W-BOOT-MANIFEST.json")
+m = json.loads(p.read_text())
+if m.get("profile") != "graph":
+    raise SystemExit("Image lacks GRAPH provenance; build a new candidate")
+with Path("disk.img").open("rb") as f:
+    if hashlib.file_digest(f, "sha256").hexdigest() != m["artifacts"]["disk.img"]:
+        raise SystemExit("GRAPH manifest disk digest mismatch")
+if hashlib.sha256(Path("../.config").read_bytes()).hexdigest() != m["effective_configs"][".config"]:
+    raise SystemExit("Image and effective GRAPH configuration differ")
+PY
 
 TMP_VARS=$(mktemp "$OUT/images/.ovmf-vars.XXXXXX.fd")
 TMP_CTRL=""

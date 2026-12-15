@@ -17,11 +17,12 @@ finish() { kill "$wpid" 2>/dev/null || :; }
 trap finish EXIT
 trap 'exit 1' INT TERM HUP
 for i in $(seq 1 15); do
-    kill -0 "$wpid" 2>/dev/null || exit 1
+    kill -0 "$wpid" 2>/dev/null || { echo "GRAPH: Weston exited before socket" >&2; exit 1; }
     [ ! -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ] || break
     sleep 1
 done
-[ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ] || exit 1
+[ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ] || { echo "GRAPH: Weston socket timeout" >&2; exit 1; }
+echo "GRAPH: Weston socket ready; starting SIS-GRAPH"
 rc=0
 /usr/bin/sis-graph-wayland --fullscreen --comos-seat || rc=$?
 # Root supervisor drains the entire dedicated UID before interpreting rc.

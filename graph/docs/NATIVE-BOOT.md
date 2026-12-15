@@ -1,7 +1,6 @@
 # COMOS-W native graph candidate (alpha.5)
 
-SIS-GRAPH is the principal graphics architecture. Existing Qt profiles remain
-historical; this new Live UEFI profile does not select them. The shared
+SIS-GRAPH is the principal graphics architecture. Legacy Qt profiles are removed from the active tree and retained in Git history. The shared
 Foundation and existing kernel/storage/image generation are unchanged. Weston
 is a temporary DRM/KMS compositor using Pixman; SIS renders its own surfaces.
 No X11, Qt, host power action, passwordless root or new device ACL policy.
@@ -15,8 +14,7 @@ UID 1001 with an external password hash required at build. It is not root.
 The console is not yet a privileged GUI restart/power control interface.
 
 This profile shares the RAM initramfs and boot-applications fragment with the
-Live profile. The default compatibility entry uses `nomodeset`; select the
-experimental native graphics RAM entry for DRM/KMS trials. A graphical boot
+Live profile. The native graphics RAM entry is the default; compatibility and recovery entries use `nomodeset` and explicitly skip the seat. A graphical boot
 is not implied by the diskless console test of the separate Qt Live image.
 
 BusyBox init runs the launcher after Foundation sysinit. The launcher reserves
@@ -26,7 +24,7 @@ boundary, not isolation between its processes. The root launcher drains seat
 processes before interpreting exit status 40/41/42/43. Power requests use normal
 init shutdown (no force). On session error, it exits to tty2; no restart storm.
 The existing S90 stop hook marks shutdown and cleans the dedicated UID.
-Logs are volatile under /run/comos-w and tty1. Runtime logs are recreated on
+Logs are volatile under /run/comos-w (graph-status, session.log, seatd.log, user/weston.log) and tty1. Runtime logs are recreated on
 session restart. Root-owned seatd mediates input/DRM access, not broad chmod.
 
 Use `scripts/graph-live-build.sh config`, `source`, `build` with the existing

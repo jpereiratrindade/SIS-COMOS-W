@@ -40,37 +40,40 @@ test-rust: rust
 .PHONY: native-test foundation-test host-ui host-ui-test native-config native-source native-build native-data native-run live-config live-source live-build live-run vm-verify
 foundation-test: foundation-check
 	$(PYTHON) -B tests/comos/foundation-storage-test.py
-	$(PYTHON) -B tests/comos/native-profile-test.py --profile live
+	$(PYTHON) -B tests/comos/native-profile-test.py
 native-test: test foundation-test
 	$(PYTHON) -B tests/comos/native-bridge-test.py
 	$(PYTHON) -B tests/comos/dev-workspace-test.py
 	$(PYTHON) -B tests/comos/pkg-manager-test.py
-	$(PYTHON) -B tests/comos/native-profile-test.py --profile qemu
-host-ui: foundation-check
-	cmake -S native -B build/native-ui
-	cmake --build build/native-ui -j1
-host-ui-test: host-ui
-	$(PYTHON) -B tests/comos/native-ui-smoke-test.py
-native-config:
-	./scripts/native-w-build.sh --profile qemu config
-native-source:
-	./scripts/native-w-build.sh --profile qemu source
-native-build:
-	./scripts/native-w-build.sh --profile qemu build
-native-data:
-	./scripts/native-w-data.sh
-native-run:
-	./scripts/native-w-qemu.sh
-live-config:
-	./scripts/native-w-build.sh --profile live config
-live-source:
-	./scripts/native-w-build.sh --profile live source
-live-build:
-	./scripts/native-w-build.sh --profile live build
-live-run:
+	$(PYTHON) -B tests/comos/graph-live-policy-test.py
+	$(PYTHON) -B tests/comos/live-boot-test.py
+	$(PYTHON) -B tests/comos/pkg-operational-test.py
+# SIS-GRAPH is the sole native workstation profile.
+.PHONY: graph-config graph-source graph-build graph-rebuild graph-run graph-inspect
+graph-config:
+	./scripts/graph-live-build.sh config
+graph-source:
+	./scripts/graph-live-build.sh source
+graph-build:
+	./scripts/graph-live-build.sh build
+graph-rebuild:
+	./scripts/graph-live-build.sh rebuild-graph
+graph-inspect:
+	./scripts/graph-live-build.sh inspect
+graph-run:
 	./scripts/live-w-qemu.sh
-vm-verify:
-	$(PYTHON) -B tests/comos/vm-foundation-verify.py
+# Old entry points are compatibility aliases, never Qt.
+native-config live-config: graph-config
+native-source live-source: graph-source
+native-build live-build: graph-build
+native-run live-run: graph-run
+host-ui: foundation-check
+	cmake -S graph -B build/graph -DSIS_GRAPH_X11=OFF -DSIS_GRAPH_WAYLAND=OFF
+	cmake --build build/graph -j1
+host-ui-test: host-ui
+	ctest --test-dir build/graph --output-on-failure
+native-data vm-verify:
+	@echo 'Retired direct-kernel Qt VM workflow. Use graph-run; runtime acceptance must be ported.' >&2; exit 2
 
 .PHONY: foundation-check
 foundation-check:

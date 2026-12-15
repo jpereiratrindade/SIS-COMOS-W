@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Host regression: QEMU argv/alias policy and store mount policy (not a boot test)."""
+"""Host regression: GRAPH launcher policy and store mount policy (not a boot test)."""
 import hashlib
 import os
 import subprocess
@@ -15,53 +15,19 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class LauncherTests(unittest.TestCase):
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        self.root = Path(self.tmp.name)
-        self.images = self.root / 'output/images'
-        self.images.mkdir(parents=True)
-        lines = []
-        for name in ('bzImage', 'rootfs.ext4', 'comos-w-data.ext4'):
-            p = self.images / name
-            p.write_bytes(name.encode())
-            if name != 'comos-w-data.ext4':
-                lines.append(f'{hashlib.sha256(p.read_bytes()).hexdigest()}  {name}\n')
-        (self.images / 'COMOS-W-SHA256SUMS').write_text(''.join(lines))
-        bindir = self.root / 'bin'; bindir.mkdir()
-        fake = bindir / 'qemu-system-x86_64'
-        fake.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "$COMOS_TEST_ARGV"\n')
-        fake.chmod(0o755)
-        self.out = self.root / 'argv'
-        self.env = dict(os.environ, OUTPUT_DIR=str(self.images.parent),
-                        COMOS_TEST_ARGV=str(self.out), PATH=str(bindir)+':'+os.environ['PATH'])
+    def test_legacy_output_rejected(self):
+        with tempfile.TemporaryDirectory() as t:
+            env = dict(os.environ, OUTPUT_DIR=t)
+            p = subprocess.run(['bash', str(ROOT/'scripts/native-w-qemu.sh')],
+                               env=env, capture_output=True, text=True, timeout=10)
+            self.assertNotEqual(p.returncode, 0)
+            self.assertIn('Refusing non-GRAPH output', p.stderr)
 
-    def run_launcher(self):
-        return subprocess.run(['bash', str(ROOT/'scripts/native-w-qemu.sh')],
-                              env=self.env, capture_output=True, text=True, timeout=10)
-
-    def test_without_dev_disk(self):
-        self.assertEqual(self.run_launcher().returncode, 0)
-        argv = self.out.read_text()
-        self.assertIn('-nic\nnone\n', argv)
-        self.assertIn('file=rootfs.ext4,format=raw,if=virtio,snapshot=on', argv)
-        self.assertNotIn('comos-dev.ext4', argv)
-
-    def test_with_dev_disk(self):
-        (self.images/'comos-dev.ext4').write_bytes(b'dev')
-        self.assertEqual(self.run_launcher().returncode, 0)
-        self.assertIn('file=comos-dev.ext4,format=raw,if=virtio,snapshot=off', self.out.read_text())
-
-    def test_alias_rejected(self):
-        os.link(self.images/'comos-w-data.ext4', self.images/'comos-dev.ext4')
-        self.assertNotEqual(self.run_launcher().returncode, 0)
-        self.assertFalse(self.out.exists())
-
-    def test_symlink_rejected(self):
-        (self.images/'comos-dev.ext4').symlink_to(self.images/'rootfs.ext4')
-        self.assertNotEqual(self.run_launcher().returncode, 0)
-        self.assertFalse(self.out.exists())
-
+    def test_launcher_policy(self):
+        text = (ROOT/'scripts/live-w-qemu.sh').read_text()
+        for token in ('-nic none', 'snapshot=on', 'COMOS-W-BOOT-MANIFEST.json',
+                      'Image lacks GRAPH provenance', 'control disk modified'):
+            self.assertIn(token, text)
 
 class StoreMountTests(unittest.TestCase):
     @classmethod

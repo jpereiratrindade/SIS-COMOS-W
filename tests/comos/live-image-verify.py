@@ -87,12 +87,12 @@ def compare_partition(disk, part, source):
 def grub_policy(text, root, data):
     need('@ROOT_PARTUUID@' not in text and '@DATA_PARTUUID@' not in text, 'unresolved GRUB token')
     blocks = re.findall(r'menuentry "([^"]+)"\s*\{([^}]+)\}', text)
-    need(len(blocks) == 6 and 'set default="0"' in text, 'unexpected GRUB menu')
+    need(len(blocks) == 6 and 'set default="1"' in text, 'unexpected GRUB menu')
     for i, (name, body) in enumerate(blocks):
         linux = next((l.split() for l in body.splitlines() if l.strip().startswith('linux ')), [])
         need(linux[:2] == ['linux', '/bzImage'] and 'ro' in linux, f'{name}: unsafe linux line')
         need(('nomodeset' in linux) == (i != 1), f'{name}: wrong graphics profile')
-        need(('comos.seat=console' in linux) == (i in (2, 5)), f'{name}: wrong seat mode')
+        need(('comos.seat=console' in linux) == (i != 1), f'{name}: wrong seat mode')
         need(any(x.startswith('console=ttyS0') for x in linux) == (i == 5), f'{name}: serial policy')
         need(('console=tty0' in linux) == (i != 5), f'{name}: local console policy')
         if i in (0, 1, 2, 5):

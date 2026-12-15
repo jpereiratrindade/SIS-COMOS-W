@@ -22,14 +22,20 @@ for name in ('root', 'build', 'config', 'images'):
     p.add_argument('--' + name, type=Path, required=True)
 a = p.parse_args()
 inputs = [a.config, *a.build.glob('linux-*/.config'), *a.build.glob('busybox-*/.config')]
-source = [a.root / 'configs/comos_w_live_x86_64_defconfig',
+config_lines = set(a.config.read_text().splitlines())
+if 'BR2_PACKAGE_SIS_GRAPH=y' not in config_lines or 'BR2_PACKAGE_QT6=y' in config_lines:
+    raise SystemExit('Refusing non-GRAPH boot manifest')
+source = [a.root / 'configs/comos_w_graph_live_x86_64_defconfig',
+          *sorted((a.root / 'board/comos-w-graph').glob('*')),
+          a.root / 'package/sis-graph/sis-graph.mk',
+          a.root / 'board/comos-w/busybox.fragment',
           *sorted((a.root / 'board/comos-w-live').glob('*.fragment')),
           *sorted((a.root / 'board/comos-w-live').glob('*.in')),
           *sorted((a.root / 'board/comos-w-live').glob('*.py')),
           a.root / 'board/comos-w-live/ram-init.sh',
           a.root / 'board/comos-w-live/post-image-efi.sh']
-manifest = {'schema': 'comos.boot.manifest.v1', 'workstation_commit': git(a.root, 'rev-parse', 'HEAD'),
-            'workstation_dirty': bool(git(a.root, 'status', '--porcelain', '--untracked-files=no')),
+manifest = {'schema': 'comos.boot.manifest.v1', 'profile': 'graph', 'workstation_commit': git(a.root, 'rev-parse', 'HEAD'),
+            'workstation_dirty': bool(git(a.root, 'status', '--porcelain', '--untracked-files=all')),
             'foundation_commit': git(a.root / 'dependencies/SIS-COMOS', 'rev-parse', 'HEAD'),
             'buildroot_version': '2026.08.1',
             'effective_configs': {str(x.relative_to(a.build.parent)) if x.is_relative_to(a.build.parent) else x.name: sha(x) for x in inputs},

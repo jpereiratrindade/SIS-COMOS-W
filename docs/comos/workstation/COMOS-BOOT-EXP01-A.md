@@ -4,6 +4,8 @@ Status: **implemented candidate; diskless QEMU console validated, physical accep
 is the first increment; it does not alter the pinned SIS-COMOS Foundation or
 SIS-COMOS-S. Shared APIs may be moved upstream after runtime validation.
 
+> Historical Qt diskless evidence below is retained for BOOT only. The active native profile is now GRAPH; no Qt image is built or launched by active targets. Use graph/docs/NATIVE-BOOT.md for current acceptance.
+
 ## Evidence and limits
 
 Physical trial on 2026-12-15: the first Qt boot reportedly worked after removal
@@ -23,8 +25,7 @@ workarounds or device quirks are enabled.
 
 ## Boot contract
 
-- Default: compatibility RAM (local console, `nomodeset`); native graphics RAM
-  explicitly experimental; recovery RAM with the seat disabled.
+- Default: native graphics RAM (candidate); compatibility/recovery RAM with the seat disabled and `nomodeset`.
 - USB root fallback: original read-only root, with local compatibility console.
 - USB persistent data: explicitly selects its exact data PARTUUID; no change
   to Foundation data checks. Do not unplug while using either USB-root mode.
@@ -52,11 +53,11 @@ Buildroot 2026.08.1 source tree, initialized pinned Foundation, and shared downl
 cache. The old `desktop-w.env` sets the QEMU output; override it explicitly.
 
 ```sh
-export OUTPUT_DIR="$PWD/output/live-uefi-x86_64-comos-w-boot-exp01-a"
+export OUTPUT_DIR="$PWD/output/live-uefi-x86_64-comos-w-graph"
 python3 -B tests/comos/live-boot-test.py
-make live-config
-make live-source
-make live-build
+make graph-config
+make graph-source
+make graph-build
 ```
 
 If configuring authenticated recovery, use the existing external mode-0600
@@ -99,7 +100,7 @@ emulated transports. On the graphical QEMU console use Ctrl+Alt+F2 for local
 recovery (existing credentials required), or the explicit recovery menu. For
 headless serial logs select the final serial menu entry before timeout.
 
-With USB2/USB3 and the default RAM menu, wait for the Qt seat and confirm root
+With USB2/USB3 and the default RAM menu, wait for the SIS-GRAPH seat and confirm root
 mount, `/data` tmpfs and application UID 1000. Then switch `mon:stdio` from serial
 to QEMU monitor (Ctrl+a then c) and run `device_del bootusb`. Return to guest and
 verify notes, commands, terminal and clean shutdown. Never perform this test
@@ -138,7 +139,7 @@ M2 boot profiles: implemented; M3 RAM: diskless QEMU console passed;
 M4 image gate and manifest: passed on existing local image;
 M5 UEFI/graphical/physical: pending; M6 Foundation integration: pending.
 
-Physical acceptance requires repeated cold/warm boots, successful Qt seat and
+Physical acceptance requires repeated cold/warm boots, successful SIS-GRAPH seat and
 UID, normal resolution/input, authenticated terminal, no internal disk writes,
 removing the boot USB only after confirmed RAM boot, clean shutdown/restart,
 and separate validation of persistent mode. A successful RAM mode does not
