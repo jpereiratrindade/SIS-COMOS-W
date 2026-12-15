@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Positive and negative tests for COMOS-PKG (Ed25519, Rust verifier, rollback, isolation)."""
+"""Positive and adversarial tests for COMOS-PKG (Ed25519, Rust verifier, rollback, lock, corruption)."""
 import hashlib
 import io
 import json
@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'workstation'))
 
 from native_bridge import Bridge
-from pkg_manager import PkgStore, build_repo_index, keygen, pack_package, verify_package
+from pkg_manager import PkgStore, build_repo_index, init_store, keygen, pack_package, verify_package
 
 
 def _rewrite_outer_tar(src_tar: Path, dst_tar: Path, mutate_fn):
@@ -52,9 +52,8 @@ class PkgManagerTests(unittest.TestCase):
         self.priv_key = Path(kp['private_key'])
         self.pub_key = Path(kp['public_key'])
 
-        self.store = PkgStore(self.pkg_root, abi='comos-abi-1', arch='x86_64', role='workstation')
-        self.store._ensure_dirs()
-        (self.store.trust_dir / 'comos-local-test.pub.pem').write_bytes(self.pub_key.read_bytes())
+        init_store(self.pkg_root, self.pub_key, 'comos-local-test', abi='comos-abi-1')
+        self.store = PkgStore(self.pkg_root, arch='x86_64', role='workstation')
 
     def _build_cdk(self, version: str) -> Path:
         subprocess.run(
@@ -65,7 +64,7 @@ class PkgManagerTests(unittest.TestCase):
         )
         return self.repo_dir / f'comos-cdk-core-{version}.comos-pkg.tar'
 
-    def test_01_cdk_install_upgrade_rollback_deactivate_and_namespace(self):
+    def test_01_cdk_init_install_upgrade_append_only_rollback_and_namespace(self):
         pkg_v1 = self._build_cdk('0.1.0')
         pkg_v2 = self._build_cdk('0.2.0')
 
@@ -74,10 +73,15 @@ class PkgManagerTests(unittest.TestCase):
         self.assertEqual(idx['schema'], 'comos.pkg.index.v1')
         self.assertEqual(len(idx['packages']), 2)
 
-        # Install v0.1.0 -> generation 1
-        r1 = self.store.install(pkg_v1, activate=True)
-        self.assertEqual(r1['generation'], 1)
+        # Install v0.1.0 without activation first
+        r1_noact = self.store.install(pkg_v1, activate=False)
+        self.assertIsNone(r1_noact['generation'])
         ext_bin = self.pkg_root / 'current/bin/comos-cdk-ext'
+        self.assertFalse(ext_bin.exists())
+
+        # Activate v0.1.0 -> generation 1
+        act1 = self.store.activate(r1_noact['store_id'])
+        self.assertEqual(act1['generation'], 1)
         self.assertTrue(ext_bin.is_file())
         out1 = json.loads(subprocess.check_output([str(ext_bin)], text=True))
         self.assertEqual(out1['version'], '0.1.0')
@@ -88,20 +92,24 @@ class PkgManagerTests(unittest.TestCase):
         out2 = json.loads(subprocess.check_output([str(ext_bin)], text=True))
         self.assertEqual(out2['version'], '0.2.0')
 
-        # Rollback to generation 1 -> v0.1.0 active again
-        rb = self.store.rollback()
-        self.assertEqual(rb['generation'], 1)
+        # Append-only rollback to generation 1 -> creates generation 3 with v0.1.0 active
+        rb = self.store.rollback(1)
+        self.assertEqual(rb['restored_from_generation'], 1)
+        self.assertEqual(rb['generation'], 3)
         out_rb = json.loads(subprocess.check_output([str(ext_bin)], text=True))
         self.assertEqual(out_rb['version'], '0.1.0')
 
-        # Deactivate -> generation 3 without export
+        # Verify installed store object integrity
+        self.assertEqual(self.store.verify_installed(r1_noact['store_id'])['version'], '0.1.0')
+
+        # Deactivate -> generation 4 without export
         deact = self.store.deactivate('comos-cdk-core')
-        self.assertEqual(deact['generation'], 3)
+        self.assertEqual(deact['generation'], 4)
         self.assertFalse(ext_bin.exists())
 
-        # Re-activate v0.2.0 -> generation 4
+        # Re-activate v0.2.0 -> generation 5
         act = self.store.activate(r2['store_id'])
-        self.assertEqual(act['generation'], 4)
+        self.assertEqual(act['generation'], 5)
         out_act = json.loads(subprocess.check_output([str(ext_bin)], text=True))
         self.assertEqual(out_act['version'], '0.2.0')
 
@@ -111,13 +119,19 @@ class PkgManagerTests(unittest.TestCase):
         for p in ('/pkg', '/pkg/installed', '/pkg/generations'):
             self.assertIn(p, paths)
         st = bridge.call({'op': 'inspect', 'path': '/pkg'})
-        self.assertEqual(st['current_generation'], 4)
+        self.assertEqual(st['current_generation'], 5)
         self.assertEqual(st['installed_count'], 2)
 
-    def test_02_negative_tampering_untrusted_and_abi_mismatch(self):
+    def test_02_negative_tampering_untrusted_bad_pubkey_and_abi_mismatch(self):
+        # 1. Non-Ed25519 key rejected at init_store
+        bad_pub = self.base / 'not-ed25519.pub.pem'
+        bad_pub.write_text('not a valid pem key\n', encoding='utf-8')
+        with self.assertRaises(ValueError):
+            init_store(self.base / 'bad_store', bad_pub, 'comos-local-test', abi='comos-abi-1')
+
         pkg_v1 = self._build_cdk('0.1.0')
 
-        # 1. Tampered manifest.json -> Ed25519 fails
+        # 2. Tampered manifest.json -> Ed25519 fails
         tampered_man = self.base / 'tampered-man.comos-pkg.tar'
         def _mut_man(blobs):
             m = json.loads(blobs['manifest.json'])
@@ -127,7 +141,7 @@ class PkgManagerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.store.install(tampered_man)
 
-        # 2. Tampered payload.tar.gz -> SHA-256 fails
+        # 3. Tampered payload.tar.gz -> SHA-256 fails
         tampered_pay = self.base / 'tampered-pay.comos-pkg.tar'
         def _mut_pay(blobs):
             blobs['payload.tar.gz'] = blobs['payload.tar.gz'][:-1] + bytes([blobs['payload.tar.gz'][-1] ^ 0xff])
@@ -135,13 +149,13 @@ class PkgManagerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.store.install(tampered_pay)
 
-        # 3. Untrusted signer
+        # 4. Untrusted signer
         untrusted_trust = self.base / 'empty_trust'
         untrusted_trust.mkdir()
         with self.assertRaises(ValueError):
             verify_package(pkg_v1, untrusted_trust)
 
-        # 4. Incompatible ABI, role, and arch
+        # 5. Incompatible ABI, role, and arch
         with self.assertRaises(ValueError):
             verify_package(pkg_v1, self.store.trust_dir, expect_abi='comos-abi-999')
 
@@ -160,16 +174,15 @@ class PkgManagerTests(unittest.TestCase):
             'signer': 'comos-local-test',
             'exports': ['bin/tool'],
         }, src_srv, self.priv_key, srv_tar)
-        # Server-only package must be rejected for workstation role
         with self.assertRaises(ValueError):
             self.store.install(srv_tar)
-        # x86_64 package must be rejected when expecting riscv64
         with self.assertRaises(ValueError):
             verify_package(srv_tar, self.store.trust_dir, expect_arch='riscv64', expect_role='server')
 
-    def test_03_negative_malicious_payload_scripts_and_conflict(self):
-        # 1. Script field in manifest (postinst) must be rejected
+    def test_03_negative_scripts_deps_data_exec_malicious_tar_and_conflict(self):
         pkg_v1 = self._build_cdk('0.1.0')
+
+        # 1. Script field in manifest (postinst) must be rejected
         with_script = self.base / 'script-man.comos-pkg.tar'
         def _add_script(blobs):
             m = json.loads(blobs['manifest.json'])
@@ -179,12 +192,46 @@ class PkgManagerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             verify_package(with_script, self.store.trust_dir)
 
-        # 2. Malicious payload entries (symlink, traversal, setuid)
+        # 2. Non-empty dependencies refused in v1
+        with_deps = self.base / 'deps-man.comos-pkg.tar'
+        def _add_deps(blobs):
+            m = json.loads(blobs['manifest.json'])
+            m['dependencies'] = ['foo']
+            blobs['manifest.json'] = (json.dumps(m) + '\n').encode('utf-8')
+        _rewrite_outer_tar(pkg_v1, with_deps, _add_deps)
+        with self.assertRaises(ValueError):
+            verify_package(with_deps, self.store.trust_dir)
+
+        # 3. Dataset/model with executable file refused
+        ds_src = self.base / 'ds_src'
+        (ds_src / 'share').mkdir(parents=True)
+        (ds_src / 'share/data.bin').write_bytes(b'1234')
+        os.chmod(ds_src / 'share/data.bin', 0o755)
+        with self.assertRaises(ValueError):
+            pack_package({
+                'name': 'bad-dataset',
+                'version': '0.1.0',
+                'arch': 'noarch',
+                'abi': 'comos-abi-1',
+                'role': 'shared',
+                'category': 'dataset',
+                'license': 'GPL-3.0-only',
+                'signer': 'comos-local-test',
+                'exports': [],
+            }, ds_src, self.priv_key, self.base / 'ds.comos-pkg.tar')
+
+        # 4. Symlink to package archive rejected
+        link_pkg = self.base / 'alias.comos-pkg.tar'
+        link_pkg.symlink_to(pkg_v1)
+        with self.assertRaises(ValueError):
+            self.store.install(link_pkg)
+
+        # 5. Malicious payload entries (symlink, traversal, setuid)
         for bad_kind in ('symlink', 'traversal', 'setuid'):
             pbuf = io.BytesIO()
+            data = b'#!/bin/sh\n'
             with tarfile.open(fileobj=pbuf, mode='w:gz', format=tarfile.USTAR_FORMAT) as ptf:
                 ok = tarfile.TarInfo('bin/x')
-                data = b'#!/bin/sh\n'
                 ok.size = len(data)
                 ok.mode = 0o4755 if bad_kind == 'setuid' else 0o755
                 ptf.addfile(ok, io.BytesIO(data))
@@ -211,6 +258,8 @@ class PkgManagerTests(unittest.TestCase):
                 'payload_sha256': hashlib.sha256(pbytes).hexdigest(),
                 'payload_bytes': len(pbytes),
                 'signer': 'comos-local-test',
+                'dependencies': [],
+                'files': [{'path': 'bin/x', 'size': len(data), 'sha256': hashlib.sha256(data).hexdigest(), 'executable': True}],
                 'exports': ['bin/x'],
             }
             mbytes = (json.dumps(man, indent=2) + '\n').encode('utf-8')
@@ -232,7 +281,7 @@ class PkgManagerTests(unittest.TestCase):
             with self.subTest(bad_kind=bad_kind), self.assertRaises(ValueError):
                 self.store.install(bad_tar)
 
-        # 3. Export path conflict across distinct packages fails closed without changing current
+        # 6. Export path conflict across distinct packages fails closed
         self.store.install(pkg_v1, activate=True)
         before_gen = self.store.status()['current_generation']
 
@@ -254,6 +303,104 @@ class PkgManagerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.store.install(conflict_tar, activate=True)
         self.assertEqual(self.store.status()['current_generation'], before_gen)
+
+    def test_04_reissued_version_and_corruption_blocks_activation(self):
+        src1 = self.base / 're1'
+        (src1 / 'bin').mkdir(parents=True)
+        (src1 / 'bin/hello').write_text('#!/bin/sh\necho one\n')
+        tar1 = self.base / 're1.comos-pkg.tar'
+        res1 = pack_package({
+            'name': 'hello-sis',
+            'version': '1.0.0',
+            'arch': 'noarch',
+            'abi': 'comos-abi-1',
+            'role': 'shared',
+            'category': 'app',
+            'license': 'GPL-3.0-only',
+            'signer': 'comos-local-test',
+            'exports': ['bin/hello'],
+        }, src1, self.priv_key, tar1)
+
+        src2 = self.base / 're2'
+        (src2 / 'bin').mkdir(parents=True)
+        (src2 / 'bin/hello').write_text('#!/bin/sh\necho DIFFERENT\n')
+        tar2 = self.base / 're2.comos-pkg.tar'
+        pack_package({
+            'name': 'hello-sis',
+            'version': '1.0.0',
+            'arch': 'noarch',
+            'abi': 'comos-abi-1',
+            'role': 'shared',
+            'category': 'app',
+            'license': 'GPL-3.0-only',
+            'signer': 'comos-local-test',
+            'exports': ['bin/hello'],
+        }, src2, self.priv_key, tar2)
+
+        self.store.install(tar1, activate=False)
+        # Reissuing same (name, version) with different manifest must fail
+        with self.assertRaises(ValueError):
+            self.store.install(tar2, activate=False)
+
+        # On-disk tampering inside store must block verify_installed and activate
+        stored_bin = self.pkg_root / 'store' / res1['store_id'] / 'root/bin/hello'
+        stored_bin.chmod(0o755)
+        stored_bin.write_text('#!/bin/sh\necho CORRUPTED\n')
+        stored_bin.chmod(0o555)
+        with self.assertRaises(ValueError):
+            self.store.verify_installed(res1['store_id'])
+        with self.assertRaises(ValueError):
+            self.store.activate(res1['store_id'])
+        self.assertIsNone(self.store.status()['current_generation'])
+
+    def test_05_never_execute_and_concurrent_lock(self):
+        marker = self.base / 'executed_during_install'
+        src_a = self.base / 'src_a'
+        (src_a / 'bin').mkdir(parents=True)
+        (src_a / 'bin/a').write_text(f'#!/bin/sh\ntouch {marker}\n')
+        tar_a = self.base / 'a.comos-pkg.tar'
+        res_a = pack_package({
+            'name': 'pkg-a',
+            'version': '1.0.0',
+            'arch': 'noarch',
+            'abi': 'comos-abi-1',
+            'role': 'shared',
+            'category': 'tool',
+            'license': 'GPL-3.0-only',
+            'signer': 'comos-local-test',
+            'exports': ['bin/a'],
+        }, src_a, self.priv_key, tar_a)
+
+        src_b = self.base / 'src_b'
+        (src_b / 'bin').mkdir(parents=True)
+        (src_b / 'bin/b').write_text('#!/bin/sh\necho b\n')
+        tar_b = self.base / 'b.comos-pkg.tar'
+        res_b = pack_package({
+            'name': 'pkg-b',
+            'version': '1.0.0',
+            'arch': 'noarch',
+            'abi': 'comos-abi-1',
+            'role': 'shared',
+            'category': 'tool',
+            'license': 'GPL-3.0-only',
+            'signer': 'comos-local-test',
+            'exports': ['bin/b'],
+        }, src_b, self.priv_key, tar_b)
+
+        self.store.install(tar_a, activate=False)
+        self.store.install(tar_b, activate=False)
+        self.assertFalse(marker.exists())
+
+        cli = [sys.executable, '-B', str(ROOT / 'tools/comos-pkg'), '--pkg-root', str(self.pkg_root), 'activate']
+        p = subprocess.Popen(cli + [res_a['store_id']], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        q = subprocess.Popen(cli + [res_b['store_id']], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        for proc in (p, q):
+            out, err = proc.communicate(timeout=20)
+            self.assertEqual(proc.returncode, 0, msg=(out, err))
+
+        self.assertFalse(marker.exists())
+        self.assertEqual(self.store.status()['current_generation'], 2)
+        self.assertEqual(len(self.store.status()['active_packages']), 2)
 
 
 if __name__ == '__main__':

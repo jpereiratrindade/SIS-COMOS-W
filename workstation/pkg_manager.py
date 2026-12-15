@@ -23,6 +23,9 @@ DEFAULT_ROLE = 'workstation'
 
 MANIFEST_LIMIT = 64 * 1024
 PAYLOAD_LIMIT = 512 * 1024 * 1024
+MAX_FILES = 128
+MAX_GENERATIONS = 128
+ED25519_DER_PREFIX = bytes.fromhex('302a300506032b6570032100')
 
 RE_NAME = re.compile(r'^[a-z0-9][a-z0-9._-]{0,63}$')
 RE_SIGNER = re.compile(r'^[a-z0-9._-]{1,64}$')
@@ -31,10 +34,13 @@ RE_TOKEN = re.compile(r'^[A-Za-z0-9._-]{1,64}$')
 RE_SHA256 = re.compile(r'^[0-9a-f]{64}$')
 RE_STORE_ID = re.compile(r'^[a-z0-9][a-z0-9._-]{0,127}$')
 EXPORT_PREFIXES = ('bin/', 'lib/', 'share/', 'include/')
+CATEGORIES = ('cdk', 'tool', 'kernel-sis', 'app', 'runtime', 'intelligence', 'model', 'dataset')
 MANIFEST_FIELDS = {
     'schema', 'name', 'version', 'arch', 'abi', 'role', 'category',
-    'license', 'payload_sha256', 'payload_bytes', 'signer', 'exports',
+    'license', 'payload_sha256', 'payload_bytes', 'signer',
+    'dependencies', 'files', 'exports',
 }
+FILE_ENTRY_FIELDS = {'path', 'size', 'sha256', 'executable'}
 
 
 def default_pkg_root() -> Path:
@@ -80,10 +86,46 @@ def _unique_pairs(pairs):
 
 
 def _is_safe_rel(path: str) -> bool:
-    if not isinstance(path, str) or not path or len(path) > 256 or path.startswith('/') or '\x00' in path:
+    if not isinstance(path, str) or not path or len(path) > 240 or path.startswith('/') or '\x00' in path:
         return False
     parts = path.split('/')
-    return all(part not in ('', '.', '..') for part in parts)
+    return 1 <= len(parts) <= 12 and all(re.fullmatch(r'[A-Za-z0-9._-]{1,96}', part) for part in parts)
+
+
+def _read_regular(path: Path, max_bytes: int) -> bytes:
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or st.st_size > max_bytes:
+            raise ValueError(f'invalid regular file or size limit exceeded: {path}')
+        with os.fdopen(fd, 'rb', closefd=False) as f:
+            data = f.read(max_bytes + 1)
+        if len(data) > max_bytes:
+            raise ValueError(f'file exceeds limit: {path}')
+        return data
+    finally:
+        os.close(fd)
+
+
+def _sync_dir(path: Path):
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def validate_ed25519_pubkey(pub_path: Path):
+    if not pub_path.is_file() or os.path.islink(pub_path):
+        raise ValueError(f'public key must be a regular non-symlink file: {pub_path}')
+    proc = subprocess.run(
+        ['openssl', 'pkey', '-pubin', '-in', str(pub_path), '-outform', 'DER'],
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        timeout=10,
+    )
+    if proc.returncode != 0 or len(proc.stdout) != 44 or not proc.stdout.startswith(ED25519_DER_PREFIX):
+        raise ValueError('Ed25519 public key required')
 
 
 def validate_manifest_dict(obj: dict, expect_abi=None, expect_arch=None, expect_role=None) -> dict:
@@ -120,7 +162,8 @@ def validate_manifest_dict(obj: dict, expect_abi=None, expect_arch=None, expect_
     if expect_role and role != 'shared' and role != expect_role:
         raise ValueError(f'role mismatch: got {role}, expected {expect_role} or shared')
 
-    if obj['category'] not in ('cdk', 'tool', 'kernel-sis', 'app', 'runtime'):
+    cat = obj['category']
+    if cat not in CATEGORIES:
         raise ValueError('invalid category')
     if not isinstance(obj['license'], str) or not RE_TOKEN.fullmatch(obj['license']):
         raise ValueError('invalid license')
@@ -132,16 +175,48 @@ def validate_manifest_dict(obj: dict, expect_abi=None, expect_arch=None, expect_
     if not isinstance(obj['signer'], str) or not RE_SIGNER.fullmatch(obj['signer']):
         raise ValueError('invalid signer')
 
+    if obj['dependencies'] != []:
+        raise ValueError('v1 requires a self-contained package; dependencies unsupported')
+
+    files = obj['files']
+    if not isinstance(files, list) or not 1 <= len(files) <= MAX_FILES:
+        raise ValueError('files must contain 1..=128 entries')
+    seen_files = set()
+    for entry in files:
+        if not isinstance(entry, dict) or set(entry) != FILE_ENTRY_FIELDS:
+            raise ValueError('invalid file entry fields')
+        fpath = entry['path']
+        if not _is_safe_rel(fpath):
+            raise ValueError(f'invalid file path: {fpath}')
+        if fpath in seen_files:
+            raise ValueError(f'duplicate file path: {fpath}')
+        seen_files.add(fpath)
+        if type(entry['size']) is not int or not 0 <= entry['size'] <= PAYLOAD_LIMIT:
+            raise ValueError(f'invalid file size: {fpath}')
+        if not isinstance(entry['sha256'], str) or not RE_SHA256.fullmatch(entry['sha256']):
+            raise ValueError(f'invalid file sha256: {fpath}')
+        if type(entry['executable']) is not bool:
+            raise ValueError(f'invalid executable flag: {fpath}')
+        if entry['executable'] and cat in ('model', 'dataset'):
+            raise ValueError(f'executable file forbidden in {cat} package: {fpath}')
+
+    for fpath in seen_files:
+        parts = fpath.split('/')
+        if any('/'.join(parts[:i]) in seen_files for i in range(1, len(parts))):
+            raise ValueError(f'file/directory collision: {fpath}')
+
     exports = obj['exports']
     if not isinstance(exports, list) or len(exports) > 256:
         raise ValueError('invalid exports list')
-    seen = set()
+    seen_exports = set()
     for item in exports:
         if not _is_safe_rel(item) or not item.startswith(EXPORT_PREFIXES) or '/' not in item:
             raise ValueError(f'invalid export path: {item}')
-        if item in seen:
+        if item in seen_exports:
             raise ValueError(f'duplicate export path: {item}')
-        seen.add(item)
+        if item not in seen_files:
+            raise ValueError(f'exported path missing from files inventory: {item}')
+        seen_exports.add(item)
     return obj
 
 
@@ -177,6 +252,7 @@ def keygen(signer_id: str, out_dir: Path) -> dict:
     subprocess.run(['openssl', 'pkey', '-in', str(priv), '-pubout', '-out', str(pub)],
                    check=True, capture_output=True)
     os.chmod(pub, 0o644)
+    validate_ed25519_pubkey(pub)
     return {'signer': signer_id, 'private_key': str(priv), 'public_key': str(pub)}
 
 
@@ -196,6 +272,7 @@ def _atomic_write_bytes(path: Path, data: bytes, mode: int = 0o644):
         with os.fdopen(fd, 'wb') as f:
             f.write(data)
             f.flush()
+            os.fchmod(f.fileno(), mode)
             os.fsync(f.fileno())
         os.replace(tmp_name, path.name, src_dir_fd=parent_fd, dst_dir_fd=parent_fd)
         created = False
@@ -209,6 +286,56 @@ def _atomic_write_bytes(path: Path, data: bytes, mode: int = 0o644):
         os.close(parent_fd)
 
 
+def _verify_ed25519_sig(manifest_raw: bytes, sig_raw: bytes, pub_key: Path, tmp_base: Path):
+    if len(sig_raw) != 64:
+        raise ValueError('expected 64-byte Ed25519 signature')
+    validate_ed25519_pubkey(pub_key)
+    tag = secrets.token_hex(8)
+    m_tmp = tmp_base / f'.verify-{tag}.json'
+    s_tmp = tmp_base / f'.verify-{tag}.sig'
+    try:
+        _atomic_write_bytes(m_tmp, manifest_raw, mode=0o600)
+        _atomic_write_bytes(s_tmp, sig_raw, mode=0o600)
+        proc = subprocess.run(
+            ['openssl', 'pkeyutl', '-verify', '-pubin', '-inkey', str(pub_key),
+             '-rawin', '-in', str(m_tmp), '-sigfile', str(s_tmp)],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        if proc.returncode != 0:
+            raise ValueError('Ed25519 signature verification failed')
+    finally:
+        m_tmp.unlink(missing_ok=True)
+        s_tmp.unlink(missing_ok=True)
+
+
+def init_store(pkg_root: Path, pub_key: Path, signer_id: str, abi: str = DEFAULT_ABI) -> dict:
+    if os.geteuid() == 0:
+        raise ValueError('do not run user-private store initialization as root')
+    if not RE_SIGNER.fullmatch(signer_id):
+        raise ValueError('invalid signer_id')
+    if not RE_TOKEN.fullmatch(abi):
+        raise ValueError('invalid abi')
+    pkg_root = Path(pkg_root).absolute()
+    pub_key = Path(pub_key)
+    if os.path.lexists(pkg_root):
+        raise ValueError(f'store already exists: {pkg_root}')
+    validate_ed25519_pubkey(pub_key)
+    key_bytes = _read_regular(pub_key, MANIFEST_LIMIT)
+
+    pkg_root.mkdir(mode=0o700)
+    (pkg_root / 'store').mkdir(mode=0o700)
+    (pkg_root / 'generations').mkdir(mode=0o700)
+    (pkg_root / 'trust').mkdir(mode=0o700)
+    _atomic_write_bytes(pkg_root / 'trust' / f'{signer_id}.pub.pem', key_bytes, mode=0o400)
+    _atomic_write_bytes(pkg_root / 'abi', (abi + '\n').encode('ascii'), mode=0o400)
+    _sync_dir(pkg_root)
+    _sync_dir(pkg_root.parent)
+    return {'initialized': True, 'pkg_root': str(pkg_root), 'signer': signer_id, 'abi': abi}
+
+
 def pack_package(manifest_meta: dict, src_dir: Path, priv_key: Path, out_tar: Path) -> dict:
     src_dir = Path(src_dir)
     priv_key = Path(priv_key)
@@ -220,7 +347,7 @@ def pack_package(manifest_meta: dict, src_dir: Path, priv_key: Path, out_tar: Pa
 
     canon_src = Path(os.path.realpath(src_dir))
     payload_buf = io.BytesIO()
-    regular_files = set()
+    file_entries = []
 
     entries = []
     for root, dirs, files in os.walk(canon_src, followlinks=False):
@@ -248,7 +375,6 @@ def pack_package(manifest_meta: dict, src_dir: Path, priv_key: Path, out_tar: Pa
             if not _is_safe_rel(rel):
                 raise ValueError(f'unsafe relative file path: {rel}')
             entries.append(('file', rel, p))
-            regular_files.add(rel)
 
     with tarfile.open(fileobj=payload_buf, mode='w:gz', format=tarfile.USTAR_FORMAT) as tf:
         for kind, rel, p in entries:
@@ -268,17 +394,21 @@ def pack_package(manifest_meta: dict, src_dir: Path, priv_key: Path, out_tar: Pa
                 is_exec = bool(p.stat().st_mode & stat.S_IXUSR) or rel.startswith('bin/')
                 ti.mode = 0o755 if is_exec else 0o644
                 tf.addfile(ti, io.BytesIO(raw))
+                file_entries.append({
+                    'path': rel,
+                    'size': len(raw),
+                    'sha256': hashlib.sha256(raw).hexdigest(),
+                    'executable': is_exec,
+                })
 
     payload_bytes = payload_buf.getvalue()
     manifest = dict(manifest_meta)
     manifest['schema'] = MANIFEST_SCHEMA
+    manifest.setdefault('dependencies', [])
+    manifest['files'] = sorted(file_entries, key=lambda x: x['path'])
     manifest['payload_sha256'] = hashlib.sha256(payload_bytes).hexdigest()
     manifest['payload_bytes'] = len(payload_bytes)
     validate_manifest_dict(manifest)
-
-    for exp in manifest['exports']:
-        if exp not in regular_files:
-            raise ValueError(f'exported file missing from payload: {exp}')
 
     manifest_raw = (json.dumps(manifest, ensure_ascii=True, indent=2) + '\n').encode('utf-8')
 
@@ -297,6 +427,8 @@ def pack_package(manifest_meta: dict, src_dir: Path, priv_key: Path, out_tar: Pa
             capture_output=True,
         )
         sig_bytes = s_path.read_bytes()
+        if len(sig_bytes) != 64:
+            raise ValueError('expected 64-byte Ed25519 signature')
     finally:
         m_path.unlink(missing_ok=True)
         s_path.unlink(missing_ok=True)
@@ -324,7 +456,7 @@ def pack_package(manifest_meta: dict, src_dir: Path, priv_key: Path, out_tar: Pa
 
 
 def verify_package(pkg_tar: Path, trust_dir: Path, expect_abi=DEFAULT_ABI,
-                   expect_arch=DEFAULT_ARCH, expect_role=DEFAULT_ROLE) -> tuple[dict, bytes]:
+                   expect_arch=DEFAULT_ARCH, expect_role=DEFAULT_ROLE) -> tuple[dict, bytes, bytes, bytes]:
     pkg_tar = Path(pkg_tar)
     trust_dir = Path(trust_dir)
     if not pkg_tar.is_file() or os.path.islink(pkg_tar):
@@ -351,29 +483,15 @@ def verify_package(pkg_tar: Path, trust_dir: Path, expect_abi=DEFAULT_ABI,
     validate_manifest_dict(manifest, expect_abi=expect_abi, expect_arch=expect_arch, expect_role=expect_role)
 
     pub_key = trust_dir / f"{manifest['signer']}.pub.pem"
-    if not pub_key.is_file() or os.path.islink(pub_key):
-        raise ValueError(f"untrusted or missing signer public key: {manifest['signer']}")
-
-    # Verify manifest with Rust verifier (if built) and Ed25519 signature with OpenSSL
-    tag = secrets.token_hex(8)
     tmp_base = trust_dir.parent if trust_dir.parent.is_dir() and os.access(trust_dir.parent, os.W_OK) else Path('/tmp')
-    m_tmp = tmp_base / f'.verify-{tag}.json'
-    s_tmp = tmp_base / f'.verify-{tag}.sig'
+    m_tmp = tmp_base / f'.rust-{secrets.token_hex(6)}.json'
     try:
-        m_tmp.write_bytes(blobs['manifest.json'])
-        s_tmp.write_bytes(blobs['manifest.sig'])
+        _atomic_write_bytes(m_tmp, blobs['manifest.json'], mode=0o600)
         _rust_verify_file('manifest', m_tmp, expect_abi=expect_abi, expect_arch=expect_arch, expect_role=expect_role)
-        proc = subprocess.run(
-            ['openssl', 'pkeyutl', '-verify', '-pubin', '-inkey', str(pub_key),
-             '-rawin', '-in', str(m_tmp), '-sigfile', str(s_tmp)],
-            capture_output=True,
-            text=True,
-        )
-        if proc.returncode != 0:
-            raise ValueError('Ed25519 signature verification failed')
     finally:
         m_tmp.unlink(missing_ok=True)
-        s_tmp.unlink(missing_ok=True)
+
+    _verify_ed25519_sig(blobs['manifest.json'], blobs['manifest.sig'], pub_key, tmp_base)
 
     payload_raw = blobs['payload.tar.gz']
     if len(payload_raw) != manifest['payload_bytes']:
@@ -381,7 +499,8 @@ def verify_package(pkg_tar: Path, trust_dir: Path, expect_abi=DEFAULT_ABI,
     if hashlib.sha256(payload_raw).hexdigest() != manifest['payload_sha256']:
         raise ValueError('payload SHA-256 mismatch')
 
-    payload_files = set()
+    expected_files = {f['path']: f for f in manifest['files']}
+    seen_payload_files = set()
     with tarfile.open(fileobj=io.BytesIO(payload_raw), mode='r:gz') as ptf:
         for m in ptf.getmembers():
             if m.issym() or m.islnk() or m.ischr() or m.isblk() or m.isfifo():
@@ -391,24 +510,38 @@ def verify_package(pkg_tar: Path, trust_dir: Path, expect_abi=DEFAULT_ABI,
             if not _is_safe_rel(m.name):
                 raise ValueError(f'unsafe payload path: {m.name}')
             if m.isreg():
-                payload_files.add(m.name)
+                if m.name in seen_payload_files:
+                    raise ValueError(f'duplicate payload member: {m.name}')
+                seen_payload_files.add(m.name)
+                if m.name not in expected_files:
+                    raise ValueError(f'unlisted payload file: {m.name}')
+                spec = expected_files[m.name]
+                with ptf.extractfile(m) as src_f:
+                    content = src_f.read(spec['size'] + 1)
+                if len(content) != spec['size'] or hashlib.sha256(content).hexdigest() != spec['sha256']:
+                    raise ValueError(f'payload file digest/size mismatch: {m.name}')
             elif not m.isdir():
                 raise ValueError(f'unsupported payload member type: {m.name}')
 
-    for exp in manifest['exports']:
-        if exp not in payload_files:
-            raise ValueError(f'exported path missing in payload: {exp}')
+    if seen_payload_files != set(expected_files):
+        raise ValueError('payload missing files declared in manifest')
 
-    return manifest, payload_raw
+    return manifest, blobs['manifest.json'], blobs['manifest.sig'], payload_raw
 
 
 class PkgStore:
     """Transactional package store and atomic generation switcher."""
 
-    def __init__(self, pkg_root=None, trust_dir=None, abi=DEFAULT_ABI, arch=DEFAULT_ARCH, role=DEFAULT_ROLE):
+    def __init__(self, pkg_root=None, trust_dir=None, abi=None, arch=DEFAULT_ARCH, role=DEFAULT_ROLE):
         self.root = Path(pkg_root or default_pkg_root())
         self.trust_dir = Path(trust_dir or default_trust_dir(self.root))
-        self.abi = abi
+        abi_file = self.root / 'abi'
+        if abi is not None:
+            self.abi = abi
+        elif abi_file.is_file() and not os.path.islink(abi_file):
+            self.abi = _read_regular(abi_file, 128).decode('ascii').strip()
+        else:
+            self.abi = DEFAULT_ABI
         self.arch = arch
         self.role = role
         self.store_dir = self.root / 'store'
@@ -416,12 +549,17 @@ class PkgStore:
         self.current_link = self.root / 'current'
 
     def _ensure_dirs(self):
-        self.root.mkdir(mode=0o755, parents=True, exist_ok=True)
-        self.store_dir.mkdir(mode=0o755, exist_ok=True)
-        self.gen_dir.mkdir(mode=0o755, exist_ok=True)
-        self.trust_dir.mkdir(mode=0o755, exist_ok=True)
+        self.root.mkdir(mode=0o700, parents=True, exist_ok=True)
+        self.store_dir.mkdir(mode=0o700, exist_ok=True)
+        self.gen_dir.mkdir(mode=0o700, exist_ok=True)
+        self.trust_dir.mkdir(mode=0o700, exist_ok=True)
+
+    def _require_unprivileged(self):
+        if os.geteuid() == 0:
+            raise ValueError('do not run user-private package operations as root')
 
     def _lock(self):
+        self._require_unprivileged()
         self._ensure_dirs()
         fd = os.open(self.root / '.lock', os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
         fcntl.flock(fd, fcntl.LOCK_EX)
@@ -431,10 +569,59 @@ class PkgStore:
         if not RE_STORE_ID.fullmatch(store_id):
             raise ValueError(f'invalid store_id: {store_id}')
         mfile = self.store_dir / store_id / 'manifest.json'
-        if not mfile.is_file() or os.path.islink(mfile):
-            raise ValueError(f'missing store manifest for {store_id}')
-        obj = json.loads(mfile.read_text(encoding='utf-8'), object_pairs_hook=_unique_pairs)
+        raw = _read_regular(mfile, MANIFEST_LIMIT)
+        obj = json.loads(raw.decode('utf-8'), object_pairs_hook=_unique_pairs)
         return validate_manifest_dict(obj)
+
+    def verify_installed(self, store_id: str) -> dict:
+        if not RE_STORE_ID.fullmatch(store_id):
+            raise ValueError(f'invalid store_id: {store_id}')
+        obj_dir = self.store_dir / store_id
+        if not obj_dir.is_dir() or os.path.islink(obj_dir):
+            raise ValueError(f'package not installed: {store_id}')
+        mfile = obj_dir / 'manifest.json'
+        sfile = obj_dir / 'manifest.sig'
+        m_raw = _read_regular(mfile, MANIFEST_LIMIT)
+        s_raw = _read_regular(sfile, 64)
+        man = json.loads(m_raw.decode('utf-8'), object_pairs_hook=_unique_pairs)
+        validate_manifest_dict(man, expect_abi=self.abi, expect_arch=self.arch, expect_role=self.role)
+        _rust_verify_file('manifest', mfile, expect_abi=self.abi, expect_arch=self.arch, expect_role=self.role)
+
+        pub_key = self.trust_dir / f"{man['signer']}.pub.pem"
+        tmp_base = self.root if self.root.is_dir() and os.access(self.root, os.W_OK) else Path('/tmp')
+        _verify_ed25519_sig(m_raw, s_raw, pub_key, tmp_base)
+
+        root_sub = obj_dir / 'root'
+        if not root_sub.is_dir() or os.path.islink(root_sub):
+            raise ValueError(f'unsafe store payload root: {store_id}')
+
+        expected = {f['path']: f for f in man['files']}
+        found = set()
+        for base, dirs, files in os.walk(root_sub, followlinks=False):
+            base_p = Path(base)
+            for d in dirs:
+                dp = base_p / d
+                if dp.is_symlink():
+                    raise ValueError(f'symlink in store: {dp}')
+            for fn in files:
+                fp = base_p / fn
+                if fp.is_symlink():
+                    raise ValueError(f'symlink in store: {fp}')
+                rel = fp.relative_to(root_sub).as_posix()
+                found.add(rel)
+                if rel not in expected:
+                    raise ValueError(f'unexpected stored file: {rel}')
+                spec = expected[rel]
+                data = _read_regular(fp, spec['size'])
+                if len(data) != spec['size'] or hashlib.sha256(data).hexdigest() != spec['sha256']:
+                    raise ValueError(f'stored payload mismatch: {rel}')
+                want_mode = 0o555 if spec['executable'] else 0o444
+                if stat.S_IMODE(fp.stat().st_mode) != want_mode:
+                    raise ValueError(f'stored mode mismatch: {rel}')
+
+        if found != set(expected):
+            raise ValueError('stored package missing declared files')
+        return man
 
     def _current_generation_num(self) -> int | None:
         if not os.path.lexists(self.current_link):
@@ -449,34 +636,31 @@ class PkgStore:
 
     def _read_generation(self, gen_num: int) -> dict:
         gfile = self.gen_dir / str(gen_num) / 'generation.json'
-        if not gfile.is_file() or os.path.islink(gfile):
-            raise ValueError(f'generation {gen_num} missing')
+        raw = _read_regular(gfile, MANIFEST_LIMIT)
         _rust_verify_file('generation', gfile)
-        obj = json.loads(gfile.read_text(encoding='utf-8'), object_pairs_hook=_unique_pairs)
+        obj = json.loads(raw.decode('utf-8'), object_pairs_hook=_unique_pairs)
         if obj.get('schema') != GENERATION_SCHEMA or type(obj.get('generation')) is not int:
             raise ValueError('invalid generation metadata')
         return obj
 
     def _next_generation_num(self) -> int:
         nums = [int(p.name) for p in self.gen_dir.iterdir() if p.is_dir() and p.name.isdigit()] if self.gen_dir.is_dir() else []
-        return (max(nums) + 1) if nums else 1
+        nxt = (max(nums) + 1) if nums else 1
+        if nxt > MAX_GENERATIONS:
+            raise ValueError('generation limit reached (128)')
+        return nxt
 
     def _atomic_switch_current(self, gen_num: int):
         tmp_name = '.current.tmp.' + secrets.token_hex(8)
         tmp_path = self.root / tmp_name
         os.symlink(f'generations/{gen_num}', tmp_path)
         os.replace(tmp_path, self.current_link)
-        dir_fd = os.open(self.root, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
-        try:
-            os.fsync(dir_fd)
-        finally:
-            os.close(dir_fd)
+        _sync_dir(self.root)
 
     def _commit_generation(self, store_ids: list[str]) -> dict:
         sorted_ids = sorted(set(store_ids))
-        manifests = {sid: self._read_manifest(sid) for sid in sorted_ids}
+        manifests = {sid: self.verify_installed(sid) for sid in sorted_ids}
 
-        # Verify no duplicate package names and no export collisions
         seen_names = {}
         export_owners = {}
         for sid, man in manifests.items():
@@ -511,6 +695,7 @@ class PkgStore:
             _atomic_write_bytes(gfile, (json.dumps(gen_meta, indent=2) + '\n').encode('utf-8'), mode=0o444)
             _rust_verify_file('generation', gfile)
             os.replace(stage_dir, final_dir)
+            _sync_dir(self.gen_dir)
             self._atomic_switch_current(next_gen)
             return gen_meta
         except Exception:
@@ -520,19 +705,37 @@ class PkgStore:
     def install(self, pkg_tar: Path, activate: bool = True) -> dict:
         lock_fd = self._lock()
         try:
-            manifest, payload_raw = verify_package(
+            manifest, man_raw, sig_raw, payload_raw = verify_package(
                 Path(pkg_tar),
                 self.trust_dir,
                 expect_abi=self.abi,
                 expect_arch=self.arch,
                 expect_role=self.role,
             )
+            man_sha = hashlib.sha256(man_raw).hexdigest()
             store_id = f"{manifest['name']}-{manifest['version']}-{manifest['payload_sha256'][:12]}"
+
+            # Reject reissued (name, version) with a different manifest
+            if self.store_dir.is_dir():
+                for existing in self.store_dir.iterdir():
+                    if not existing.is_dir() or existing.name.startswith('.tmp-'):
+                        continue
+                    ex_man = self._read_manifest(existing.name)
+                    if ex_man['name'] == manifest['name'] and ex_man['version'] == manifest['version']:
+                        if existing.name != store_id:
+                            raise ValueError('version already exists with different manifest')
+                        ex_sha = hashlib.sha256((existing / 'manifest.json').read_bytes()).hexdigest()
+                        if ex_sha != man_sha:
+                            raise ValueError('version already exists with different manifest')
+
             dest_dir = self.store_dir / store_id
-            if not dest_dir.exists():
+            if dest_dir.exists():
+                self.verify_installed(store_id)
+            else:
                 stage = self.store_dir / f'.tmp-{secrets.token_hex(8)}'
                 root_sub = stage / 'root'
                 root_sub.mkdir(mode=0o755, parents=True)
+                file_specs = {f['path']: f for f in manifest['files']}
                 try:
                     with tarfile.open(fileobj=io.BytesIO(payload_raw), mode='r:gz') as ptf:
                         for m in ptf.getmembers():
@@ -543,14 +746,14 @@ class PkgStore:
                                 target.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
                                 with ptf.extractfile(m) as src_f:
                                     data = src_f.read()
-                                mode = 0o555 if (m.name.startswith('bin/') or (m.mode & stat.S_IXUSR)) else 0o444
+                                mode = 0o555 if file_specs[m.name]['executable'] else 0o444
                                 _atomic_write_bytes(target, data, mode=mode)
-                    _atomic_write_bytes(
-                        stage / 'manifest.json',
-                        (json.dumps(manifest, indent=2) + '\n').encode('utf-8'),
-                        mode=0o444,
-                    )
+                    _atomic_write_bytes(stage / 'manifest.json', man_raw, mode=0o444)
+                    _atomic_write_bytes(stage / 'manifest.sig', sig_raw, mode=0o444)
+                    for base, _, _ in os.walk(stage, topdown=False):
+                        _sync_dir(Path(base))
                     os.replace(stage, dest_dir)
+                    _sync_dir(self.store_dir)
                 except Exception:
                     shutil.rmtree(stage, ignore_errors=True)
                     raise
@@ -567,6 +770,7 @@ class PkgStore:
                 'store_id': store_id,
                 'name': manifest['name'],
                 'version': manifest['version'],
+                'manifest_sha256': man_sha,
                 'activated': activate,
                 'generation': gen_meta['generation'] if gen_meta else self._current_generation_num(),
             }
@@ -576,7 +780,7 @@ class PkgStore:
     def activate(self, store_id: str) -> dict:
         lock_fd = self._lock()
         try:
-            man = self._read_manifest(store_id)
+            man = self.verify_installed(store_id)
             cur = self._current_generation_num()
             active_ids = self._read_generation(cur)['packages'] if cur is not None else []
             filtered = [sid for sid in active_ids if self._read_manifest(sid)['name'] != man['name']]
@@ -612,10 +816,13 @@ class PkgStore:
                     raise ValueError('no previous generation available for rollback')
                 target_gen = cur - 1
             meta = self._read_generation(target_gen)
-            for sid in meta['packages']:
-                self._read_manifest(sid)
-            self._atomic_switch_current(target_gen)
-            return {'rolled_back_from': cur, 'generation': target_gen, 'packages': meta['packages']}
+            new_meta = self._commit_generation(meta['packages'])
+            return {
+                'rolled_back_from': cur,
+                'restored_from_generation': target_gen,
+                'generation': new_meta['generation'],
+                'packages': new_meta['packages'],
+            }
         finally:
             os.close(lock_fd)
 
@@ -660,6 +867,8 @@ class PkgStore:
     def status(self) -> dict:
         cur = self._current_generation_num()
         active_pkgs = self._read_generation(cur)['packages'] if cur is not None else []
+        for sid in active_pkgs:
+            self.verify_installed(sid)
         return {
             'schema': 'comos.pkg.status.v1',
             'pkg_root': str(self.root),
@@ -682,7 +891,7 @@ def build_repo_index(repo_dir: Path, trust_dir: Path, expect_abi=DEFAULT_ABI,
     for item in sorted(repo_dir.iterdir(), key=lambda p: p.name):
         if not item.name.endswith('.comos-pkg.tar') or not item.is_file():
             continue
-        manifest, _ = verify_package(
+        manifest, _, _, _ = verify_package(
             item,
             trust_dir,
             expect_abi=expect_abi,
@@ -701,4 +910,3 @@ def build_repo_index(repo_dir: Path, trust_dir: Path, expect_abi=DEFAULT_ABI,
     }
     _atomic_write_bytes(repo_dir / 'index.json', (json.dumps(index, indent=2) + '\n').encode('utf-8'), mode=0o644)
     return index
-

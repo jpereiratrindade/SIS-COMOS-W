@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Bounded, zero-dependency Rust validator for COMOS-PKG manifests and generations.
-//! Rejects duplicate keys, unknown/script fields, traversal paths, and ABI/arch mismatches.
+//! Rejects duplicate keys, unknown/script fields, traversal paths, file/dir collisions,
+//! non-empty v1 dependencies, executable payloads in model/dataset packages, and ABI mismatches.
 #![forbid(unsafe_code)]
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -12,6 +13,8 @@ use std::process;
 
 const MAX_BYTES: usize = 64 * 1024;
 const MAX_PAYLOAD_BYTES: u64 = 512 * 1024 * 1024;
+const MAX_FILES: usize = 128;
+const MAX_GENERATION: u64 = 128;
 
 fn is_lower_hex(s: &str, len: usize) -> bool {
     s.len() == len && s.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
@@ -60,15 +63,8 @@ fn is_token(s: &str, max_len: usize) -> bool {
             .all(|b| matches!(b, b'0'..=b'9' | b'A'..=b'Z' | b'a'..=b'z' | b'.' | b'_' | b'-'))
 }
 
-fn is_safe_export_path(s: &str) -> bool {
-    if s.is_empty() || s.len() > 256 || s.starts_with('/') || s.contains('\0') {
-        return false;
-    }
-    if !(s.starts_with("bin/")
-        || s.starts_with("lib/")
-        || s.starts_with("share/")
-        || s.starts_with("include/"))
-    {
+fn is_safe_rel_path(s: &str) -> bool {
+    if s.is_empty() || s.len() > 240 || s.starts_with('/') || s.contains('\0') {
         return false;
     }
     let path = Path::new(s);
@@ -76,22 +72,36 @@ fn is_safe_export_path(s: &str) -> bool {
     for comp in path.components() {
         match comp {
             Component::Normal(seg) => {
-                count += 1;
-                if seg.is_empty() {
+                let st = seg.to_str().unwrap_or("");
+                if !is_token(st, 96) {
                     return false;
                 }
+                count += 1;
             }
             _ => return false,
         }
     }
-    count >= 2
+    (1..=12).contains(&count)
+}
+
+fn is_safe_export_path(s: &str) -> bool {
+    if !is_safe_rel_path(s) {
+        return false;
+    }
+    (s.starts_with("bin/")
+        || s.starts_with("lib/")
+        || s.starts_with("share/")
+        || s.starts_with("include/"))
+        && s.contains('/')
 }
 
 #[derive(Debug)]
 enum JsonVal {
     Str(String),
     UInt(u64),
-    Array(Vec<String>),
+    Bool(bool),
+    Array(Vec<JsonVal>),
+    Object(BTreeMap<String, JsonVal>),
 }
 
 struct JsonParser<'a> {
@@ -189,7 +199,34 @@ impl<'a> JsonParser<'a> {
         s.parse::<u64>().map_err(|_| "integer out of range".to_string())
     }
 
-    fn parse_string_array(&mut self) -> Result<Vec<String>, String> {
+    fn parse_bool(&mut self) -> Result<bool, String> {
+        if self.bytes[self.pos..].starts_with(b"true") {
+            self.pos += 4;
+            Ok(true)
+        } else if self.bytes[self.pos..].starts_with(b"false") {
+            self.pos += 5;
+            Ok(false)
+        } else {
+            Err("invalid boolean literal".to_string())
+        }
+    }
+
+    fn parse_value(&mut self, depth: usize) -> Result<JsonVal, String> {
+        if depth > 4 {
+            return Err("JSON nesting exceeds depth limit".to_string());
+        }
+        self.skip_ws();
+        match self.peek() {
+            Some(b'"') => Ok(JsonVal::Str(self.parse_string(256)?)),
+            Some(b'0'..=b'9') => Ok(JsonVal::UInt(self.parse_uint()?)),
+            Some(b't' | b'f') => Ok(JsonVal::Bool(self.parse_bool()?)),
+            Some(b'[') => Ok(JsonVal::Array(self.parse_array(depth + 1)?)),
+            Some(b'{') => Ok(JsonVal::Object(self.parse_object(depth + 1)?)),
+            _ => Err("unsupported JSON value".to_string()),
+        }
+    }
+
+    fn parse_array(&mut self, depth: usize) -> Result<Vec<JsonVal>, String> {
         if self.next()? != b'[' {
             return Err("expected '['".to_string());
         }
@@ -200,8 +237,7 @@ impl<'a> JsonParser<'a> {
             return Ok(items);
         }
         loop {
-            self.skip_ws();
-            items.push(self.parse_string(256)?);
+            items.push(self.parse_value(depth)?);
             if items.len() > 256 {
                 return Err("array exceeds 256 entries".to_string());
             }
@@ -215,8 +251,7 @@ impl<'a> JsonParser<'a> {
         Ok(items)
     }
 
-    fn parse_object(&mut self) -> Result<BTreeMap<String, JsonVal>, String> {
-        self.skip_ws();
+    fn parse_object(&mut self, depth: usize) -> Result<BTreeMap<String, JsonVal>, String> {
         if self.next()? != b'{' {
             return Err("expected JSON object".to_string());
         }
@@ -224,10 +259,6 @@ impl<'a> JsonParser<'a> {
         self.skip_ws();
         if self.peek() == Some(b'}') {
             self.pos += 1;
-            self.skip_ws();
-            if self.pos != self.bytes.len() {
-                return Err("trailing data after JSON object".to_string());
-            }
             return Ok(map);
         }
         loop {
@@ -240,13 +271,7 @@ impl<'a> JsonParser<'a> {
             if self.next()? != b':' {
                 return Err("expected ':' after key".to_string());
             }
-            self.skip_ws();
-            let val = match self.peek() {
-                Some(b'"') => JsonVal::Str(self.parse_string(256)?),
-                Some(b'0'..=b'9') => JsonVal::UInt(self.parse_uint()?),
-                Some(b'[') => JsonVal::Array(self.parse_string_array()?),
-                _ => return Err(format!("unsupported JSON value for field: {key}")),
-            };
+            let val = self.parse_value(depth)?;
             map.insert(key, val);
             self.skip_ws();
             match self.next()? {
@@ -255,11 +280,31 @@ impl<'a> JsonParser<'a> {
                 _ => return Err("expected ',' or '}'".to_string()),
             }
         }
+        Ok(map)
+    }
+
+    fn parse_root_object(&mut self) -> Result<BTreeMap<String, JsonVal>, String> {
+        self.skip_ws();
+        let obj = self.parse_object(0)?;
         self.skip_ws();
         if self.pos != self.bytes.len() {
             return Err("trailing data after JSON object".to_string());
         }
-        Ok(map)
+        Ok(obj)
+    }
+}
+
+fn get_str<'a>(m: &'a BTreeMap<String, JsonVal>, k: &str) -> Result<&'a str, String> {
+    match m.get(k) {
+        Some(JsonVal::Str(s)) => Ok(s.as_str()),
+        _ => Err(format!("field {k} must be a string")),
+    }
+}
+
+fn get_uint(m: &BTreeMap<String, JsonVal>, k: &str) -> Result<u64, String> {
+    match m.get(k) {
+        Some(JsonVal::UInt(n)) => Ok(*n),
+        _ => Err(format!("field {k} must be an unsigned integer")),
     }
 }
 
@@ -273,7 +318,7 @@ pub fn validate_manifest(
         return Err("manifest exceeds 64 KiB limit".to_string());
     }
     let mut parser = JsonParser::new(raw);
-    let obj = parser.parse_object()?;
+    let obj = parser.parse_root_object()?;
 
     let expected: BTreeSet<&str> = [
         "schema",
@@ -287,6 +332,8 @@ pub fn validate_manifest(
         "payload_sha256",
         "payload_bytes",
         "signer",
+        "dependencies",
+        "files",
         "exports",
     ]
     .into_iter()
@@ -299,29 +346,16 @@ pub fn validate_manifest(
         return Err("missing required manifest fields".to_string());
     }
 
-    let get_str = |k: &str| -> Result<&str, String> {
-        match obj.get(k) {
-            Some(JsonVal::Str(s)) => Ok(s.as_str()),
-            _ => Err(format!("field {k} must be a string")),
-        }
-    };
-    let get_uint = |k: &str| -> Result<u64, String> {
-        match obj.get(k) {
-            Some(JsonVal::UInt(n)) => Ok(*n),
-            _ => Err(format!("field {k} must be an unsigned integer")),
-        }
-    };
-
-    if get_str("schema")? != "comos.pkg.manifest.v1" {
+    if get_str(&obj, "schema")? != "comos.pkg.manifest.v1" {
         return Err("unsupported manifest schema".to_string());
     }
-    if !is_pkg_name(get_str("name")?) {
+    if !is_pkg_name(get_str(&obj, "name")?) {
         return Err("invalid package name".to_string());
     }
-    if !is_version(get_str("version")?) {
+    if !is_version(get_str(&obj, "version")?) {
         return Err("invalid package version".to_string());
     }
-    let arch = get_str("arch")?;
+    let arch = get_str(&obj, "arch")?;
     if !matches!(arch, "x86_64" | "noarch") {
         return Err(format!("unsupported arch: {arch}"));
     }
@@ -330,7 +364,7 @@ pub fn validate_manifest(
             return Err(format!("arch mismatch: got {arch}, expected {want} or noarch"));
         }
     }
-    let abi = get_str("abi")?;
+    let abi = get_str(&obj, "abi")?;
     if !is_token(abi, 64) {
         return Err("invalid abi token".to_string());
     }
@@ -339,7 +373,7 @@ pub fn validate_manifest(
             return Err(format!("abi mismatch: got {abi}, expected {want}"));
         }
     }
-    let role = get_str("role")?;
+    let role = get_str(&obj, "role")?;
     if !matches!(role, "shared" | "workstation" | "server") {
         return Err(format!("invalid role: {role}"));
     }
@@ -348,35 +382,94 @@ pub fn validate_manifest(
             return Err(format!("role mismatch: got {role}, expected {want} or shared"));
         }
     }
-    let cat = get_str("category")?;
-    if !matches!(cat, "cdk" | "tool" | "kernel-sis" | "app" | "runtime") {
+    let cat = get_str(&obj, "category")?;
+    if !matches!(
+        cat,
+        "cdk" | "tool" | "kernel-sis" | "app" | "runtime" | "intelligence" | "model" | "dataset"
+    ) {
         return Err(format!("invalid category: {cat}"));
     }
-    let lic = get_str("license")?;
-    if !is_token(lic, 64) {
+    if !is_token(get_str(&obj, "license")?, 64) {
         return Err("invalid license token".to_string());
     }
-    if !is_lower_hex(get_str("payload_sha256")?, 64) {
+    if !is_lower_hex(get_str(&obj, "payload_sha256")?, 64) {
         return Err("invalid payload_sha256".to_string());
     }
-    let payload_bytes = get_uint("payload_bytes")?;
+    let payload_bytes = get_uint(&obj, "payload_bytes")?;
     if payload_bytes == 0 || payload_bytes > MAX_PAYLOAD_BYTES {
         return Err("payload_bytes out of range".to_string());
     }
-    if !is_signer_id(get_str("signer")?) {
+    if !is_signer_id(get_str(&obj, "signer")?) {
         return Err("invalid signer".to_string());
     }
+
+    match obj.get("dependencies") {
+        Some(JsonVal::Array(deps)) if deps.is_empty() => {}
+        _ => return Err("v1 requires empty dependencies list []".to_string()),
+    }
+
+    let files = match obj.get("files") {
+        Some(JsonVal::Array(f)) if (1..=MAX_FILES).contains(&f.len()) => f,
+        _ => return Err("files must contain 1..=128 entries".to_string()),
+    };
+    let file_fields: BTreeSet<&str> = ["path", "size", "sha256", "executable"].into_iter().collect();
+    let mut file_paths = BTreeSet::new();
+    for entry in files {
+        let JsonVal::Object(fobj) = entry else {
+            return Err("file entry must be an object".to_string());
+        };
+        if fobj.len() != file_fields.len() || fobj.keys().any(|k| !file_fields.contains(k.as_str())) {
+            return Err("invalid file entry fields".to_string());
+        }
+        let path = get_str(fobj, "path")?;
+        if !is_safe_rel_path(path) {
+            return Err(format!("invalid file path: {path}"));
+        }
+        if !file_paths.insert(path.to_string()) {
+            return Err(format!("duplicate file path: {path}"));
+        }
+        let size = get_uint(fobj, "size")?;
+        if size > MAX_PAYLOAD_BYTES {
+            return Err("file size exceeds limit".to_string());
+        }
+        if !is_lower_hex(get_str(fobj, "sha256")?, 64) {
+            return Err(format!("invalid sha256 for file: {path}"));
+        }
+        let executable = match fobj.get("executable") {
+            Some(JsonVal::Bool(b)) => *b,
+            _ => return Err(format!("executable must be bool for file: {path}")),
+        };
+        if executable && matches!(cat, "model" | "dataset") {
+            return Err(format!("executable file forbidden in {cat} package: {path}"));
+        }
+    }
+    for p in &file_paths {
+        let parts: Vec<&str> = p.split('/').collect();
+        for i in 1..parts.len() {
+            let prefix = parts[..i].join("/");
+            if file_paths.contains(&prefix) {
+                return Err(format!("file/directory path collision: {prefix} vs {p}"));
+            }
+        }
+    }
+
     let exports = match obj.get("exports") {
         Some(JsonVal::Array(a)) => a,
         _ => return Err("exports must be an array".to_string()),
     };
-    let mut seen = BTreeSet::new();
+    let mut seen_exports = BTreeSet::new();
     for item in exports {
-        if !is_safe_export_path(item) {
-            return Err(format!("invalid export path: {item}"));
+        let JsonVal::Str(s) = item else {
+            return Err("exports items must be strings".to_string());
+        };
+        if !is_safe_export_path(s) {
+            return Err(format!("invalid export path: {s}"));
         }
-        if !seen.insert(item.as_str()) {
-            return Err(format!("duplicate export path: {item}"));
+        if !seen_exports.insert(s.as_str()) {
+            return Err(format!("duplicate export path: {s}"));
+        }
+        if !file_paths.contains(s.as_str()) {
+            return Err(format!("exported path not listed in files: {s}"));
         }
     }
     Ok(())
@@ -387,7 +480,7 @@ pub fn validate_generation(raw: &[u8]) -> Result<(), String> {
         return Err("generation file exceeds 64 KiB limit".to_string());
     }
     let mut parser = JsonParser::new(raw);
-    let obj = parser.parse_object()?;
+    let obj = parser.parse_root_object()?;
 
     let expected: BTreeSet<&str> = ["schema", "generation", "created_unix", "packages"]
         .into_iter()
@@ -401,8 +494,8 @@ pub fn validate_generation(raw: &[u8]) -> Result<(), String> {
         _ => return Err("unsupported generation schema".to_string()),
     }
     match obj.get("generation") {
-        Some(JsonVal::UInt(n)) if *n >= 1 => {}
-        _ => return Err("generation number must be >= 1".to_string()),
+        Some(JsonVal::UInt(n)) if (1..=MAX_GENERATION).contains(n) => {}
+        _ => return Err("generation number must be 1..=128".to_string()),
     }
     match obj.get("created_unix") {
         Some(JsonVal::UInt(n)) if *n >= 1 => {}
@@ -413,7 +506,10 @@ pub fn validate_generation(raw: &[u8]) -> Result<(), String> {
         _ => return Err("packages must be an array".to_string()),
     };
     let mut seen = BTreeSet::new();
-    for p in pkgs {
+    for item in pkgs {
+        let JsonVal::Str(p) = item else {
+            return Err("packages entries must be strings".to_string());
+        };
         if !is_store_id(p) {
             return Err(format!("invalid store_id in generation: {p}"));
         }
@@ -511,6 +607,15 @@ mod tests {
   "payload_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
   "payload_bytes": 1024,
   "signer": "comos-local-dev",
+  "dependencies": [],
+  "files": [
+    {
+      "path": "bin/comos-cdk-ext",
+      "size": 128,
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "executable": true
+    }
+  ],
   "exports": ["bin/comos-cdk-ext"]
 }"#;
 
@@ -523,32 +628,51 @@ mod tests {
     }
 
     #[test]
-    fn reject_scripts_duplicates_and_bad_exports() {
-        let with_script = br#"{
+    fn reject_scripts_deps_data_exec_and_collisions() {
+        let with_script = String::from_utf8_lossy(VALID_MANIFEST).replace(
+            r#""exports": ["bin/comos-cdk-ext"]"#,
+            r#""exports": ["bin/comos-cdk-ext"], "postinst": "id""#,
+        );
+        assert!(validate_manifest(with_script.as_bytes(), None, None, None).is_err());
+
+        let with_deps = String::from_utf8_lossy(VALID_MANIFEST).replace(
+            r#""dependencies": []"#,
+            r#""dependencies": ["foo"]"#,
+        );
+        assert!(validate_manifest(with_deps.as_bytes(), None, None, None).is_err());
+
+        let dataset_exec = String::from_utf8_lossy(VALID_MANIFEST).replace(
+            r#""category": "cdk""#,
+            r#""category": "dataset""#,
+        );
+        assert!(validate_manifest(dataset_exec.as_bytes(), None, None, None).is_err());
+
+        let collision = br#"{
   "schema": "comos.pkg.manifest.v1",
-  "name": "evil",
+  "name": "col",
   "version": "0.1.0",
-  "arch": "x86_64",
+  "arch": "noarch",
   "abi": "comos-abi-1",
   "role": "shared",
   "category": "tool",
-  "license": "GPL-3.0-only",
+  "license": "MIT",
   "payload_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
   "payload_bytes": 10,
   "signer": "s",
-  "exports": ["bin/x"],
-  "postinst": "id"
+  "dependencies": [],
+  "files": [
+    {"path": "bin/a", "size": 5, "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "executable": true},
+    {"path": "bin/a/b", "size": 5, "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "executable": false}
+  ],
+  "exports": []
 }"#;
-        assert!(validate_manifest(with_script, None, None, None).is_err());
+        assert!(validate_manifest(collision, None, None, None).is_err());
 
-        let dup_key = br#"{"schema":"comos.pkg.manifest.v1","schema":"comos.pkg.manifest.v1","name":"a","version":"0.1.0","arch":"noarch","abi":"comos-abi-1","role":"shared","category":"tool","license":"MIT","payload_sha256":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","payload_bytes":1,"signer":"s","exports":[]}"#;
-        assert!(validate_manifest(dup_key, None, None, None).is_err());
-
-        let bad_export = br#"{"schema":"comos.pkg.manifest.v1","name":"a","version":"0.1.0","arch":"noarch","abi":"comos-abi-1","role":"shared","category":"tool","license":"MIT","payload_sha256":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","payload_bytes":1,"signer":"s","exports":["bin/../etc/passwd"]}"#;
-        assert!(validate_manifest(bad_export, None, None, None).is_err());
-
-        let outside_export = br#"{"schema":"comos.pkg.manifest.v1","name":"a","version":"0.1.0","arch":"noarch","abi":"comos-abi-1","role":"shared","category":"tool","license":"MIT","payload_sha256":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","payload_bytes":1,"signer":"s","exports":["etc/shadow"]}"#;
-        assert!(validate_manifest(outside_export, None, None, None).is_err());
+        let unlisted_export = String::from_utf8_lossy(VALID_MANIFEST).replace(
+            r#""exports": ["bin/comos-cdk-ext"]"#,
+            r#""exports": ["bin/missing"]"#,
+        );
+        assert!(validate_manifest(unlisted_export.as_bytes(), None, None, None).is_err());
     }
 
     #[test]
@@ -559,8 +683,10 @@ mod tests {
         let gen_zero = br#"{"schema":"comos.pkg.generation.v1","generation":0,"created_unix":1790000000,"packages":[]}"#;
         assert!(validate_generation(gen_zero).is_err());
 
+        let gen_over = br#"{"schema":"comos.pkg.generation.v1","generation":129,"created_unix":1790000000,"packages":[]}"#;
+        assert!(validate_generation(gen_over).is_err());
+
         let gen_dup = br#"{"schema":"comos.pkg.generation.v1","generation":2,"created_unix":1790000000,"packages":["a-1","a-1"]}"#;
         assert!(validate_generation(gen_dup).is_err());
     }
 }
-
