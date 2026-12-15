@@ -1,0 +1,9 @@
+config BR2_PACKAGE_COMOS_PKG
+	bool "COMOS-PKG transactional extension manager"
+	depends on BR2_PACKAGE_PYTHON3
+	select BR2_PACKAGE_OPENSSL
+	help
+	  Shared transactional package and extension manager (COMOS-PKG) for
+	  COMOS-W and COMOS-S, with Ed25519 signature verification and atomic
+	  generation rollback.
+

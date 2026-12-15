@@ -84,6 +84,7 @@ Legenda estrita: `PASS`, `FAIL`, `SKIP`, `PENDENTE`, `BLOQUEADO`.
 | P0 | Identidade e comunicação (rede/SSH/firewall) | Rede desligada no bootstrap Live UEFI v1 | PENDENTE | Próximo incremento após boot Live UEFI |
 | P0 | Instalação e recuperação | Instalador não destrutivo e backup/restauração | PENDENTE | Depende de validação Live UEFI |
 | P0 | Atualização e manutenção | Artefatos assinados, rollback, compatibilidade de dados | PENDENTE | Após P0 instalação |
+| P0/P1 | Sistema de pacotes e extensões (`COMOS-PKG`) | Store imutável, Ed25519/SHA-256, validador Rust `comos-pkg-verify`, gerações atômicas e rollback, `comos-cdk-core` como primeira extensão (`docs/comos/COMOS-PKG.md`) | PASS (host/offline) | Validado em `feature/native-development` (`pkg-manager-test.py`, `comos-pkg-verify`); integração em imagem Buildroot target pendente após build Live UEFI |
 | P1 | Workstation cotidiana | Terminal, áudio, Wi-Fi (`ath9k`), energia/suspensão no hardware | PENDENTE | Pós-P0 |
 | P1 | Execução computacional | Jobs UID/FS/namespaces/cgroups v2/timeout | PENDENTE | Pós-P0 |
 | P1 | Server e Workstation integrados | Build/teste conjunto `COMOS-S` + `COMOS-W` | BLOQUEADO | Fontes Server (`jpereiratrindade/SIS-COMOS`) indisponíveis no ambiente atual |

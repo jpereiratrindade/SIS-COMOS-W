@@ -1,2 +1,3 @@
 source "$BR2_EXTERNAL_COMOS_W_PATH/package/comos-w-ui/Config.in"
 source "$BR2_EXTERNAL_COMOS_W_PATH/package/comos-cdk/Config.in"
+source "$BR2_EXTERNAL_COMOS_W_PATH/package/comos-pkg/Config.in"

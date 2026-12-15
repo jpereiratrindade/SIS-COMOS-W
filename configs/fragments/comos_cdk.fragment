@@ -4,6 +4,7 @@
 # or target rustc/ninja packages); target C/C++/Rust compilers are staged into the
 # authorized executable dev area (<dev_root>/toolchains/) via relocatable CDK bundles.
 BR2_PACKAGE_COMOS_CDK=y
+BR2_PACKAGE_COMOS_PKG=y
 BR2_PACKAGE_GIT=y
 BR2_PACKAGE_MAKE=y
 BR2_PACKAGE_CMAKE=y
