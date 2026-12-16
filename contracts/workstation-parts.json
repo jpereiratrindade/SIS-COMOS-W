@@ -52,7 +52,7 @@
       "authority": "early PID 1; read-only RAM root; no automatic disk fallback"
     },
     "assembly": {
-      "sources": ["board/comos-w-graph/post-*.sh", "board/comos-w-live/post-fakeroot.sh", "board/comos-w-live/rootfs-overlay/*", "board/comos-w-live/users.txt", "scripts/graph*", "tests/comos/graph-live-policy.py", "tests/comos/live-image-verify.py", "tests/comos/live-boot-config-test.py"],
+      "sources": ["board/comos-w-graph/post-*.sh", "board/comos-w-live/post-fakeroot.sh", "board/comos-w-live/rootfs-overlay/*", "board/comos-w-live/users.txt", "scripts/graph*", "tests/comos/graph-live-policy.py", "tests/comos/live-image-verify.py", "tests/comos/live-boot-config-test.py", "tests/comos/graph-amdgpu-artifact-test.py"],
       "depends_on": ["configuration", "session", "graph", "kernel", "boot-recipes", "foundation"],
       "authority": "host fakeroot; external private operator hash; no device writes"
     }

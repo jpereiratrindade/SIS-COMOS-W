@@ -31,4 +31,7 @@ fi
 if ! grep -q '^tty1::once:/usr/sbin/comos-w-live-start$' "$TARGET/etc/inittab"; then
     printf '\ntty1::once:/usr/sbin/comos-w-live-start\n' >> "$TARGET/etc/inittab"
 fi
+# Make the actual authenticated recovery account discoverable on the console.
+printf '%s\n' 'SIS-COMOS-W | Console de recuperacao: comosop' \
+    'Root login desabilitado. Use a senha do operador definida no build.' > "$TARGET/etc/issue"
 printf '%s\n' 'SIS-GRAPH alpha.5 native candidate' > "$TARGET/etc/comos/graph-release"

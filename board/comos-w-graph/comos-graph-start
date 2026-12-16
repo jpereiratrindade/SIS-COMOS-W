@@ -59,7 +59,12 @@ if ! flock -n 9; then seat_busy=1; fail 'seat already active'; fi
 owns_seat=1
 stage=drm
 found=0
-for card in /dev/dri/card*; do [ ! -c "$card" ] || found=1; done
+# Wait for the initial device discovery, including modular GPU drivers.
+for i in $(seq 1 15); do
+    for card in /dev/dri/card*; do [ ! -c "$card" ] || found=1; done
+    [ "$found" = 0 ] || break
+    sleep 1
+done
 [ "$found" = 1 ] || fail 'no DRM card; try recovery console'
 stage=seatd
 [ ! -e /run/seatd.sock ] || fail 'unexpected seatd socket'

@@ -19,6 +19,9 @@ printf '%s\n' "$PROFILE" > "$BINARIES_DIR/COMOS-W-LIVE-PROFILE.txt"
 # Validate the actual compiled Kconfig, not merely the source fragment.
 python3 "$ROOT_DIR/tests/comos/live-boot-config-test.py" \
     --build-dir "$BUILD_DIR"
+grep -qx 'BR2_PACKAGE_LINUX_FIRMWARE_AMDGPU=y' "$BR2_CONFIG" || { echo "Missing AMDGPU firmware selection" >&2; exit 1; }
+python3 "$ROOT_DIR/tests/comos/graph-amdgpu-artifact-test.py" \
+    "$BUILD_DIR" "$TARGET_DIR"
 python3 "$BOARD_DIR/build-ram-initramfs.py" --target "$TARGET_DIR" \
     --rootfs "$BINARIES_DIR/rootfs.ext2" --init "$BOARD_DIR/ram-init.sh" \
     --output "$BINARIES_DIR/comos-w-ram.cpio.gz"
