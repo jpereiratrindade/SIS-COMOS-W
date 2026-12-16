@@ -1,0 +1,30 @@
+{
+  "kernel_release": "6.18.55",
+  "modules": {
+    "amdgpu": {
+      "file": "lib/modules/6.18.55/kernel/drivers/gpu/drm/amd/amdgpu/amdgpu.ko",
+      "sha256": "aa3acfd890faef156a015d0d9560ba28bcfdf1bfb579a5e817b5e5f9fb346c0f",
+      "vermagic": "6.18.55 SMP preempt mod_unload",
+      "dependency_count": 11
+    },
+    "i915": {
+      "file": "lib/modules/6.18.55/kernel/drivers/gpu/drm/i915/i915.ko",
+      "sha256": "dae55e28d9ffbffa627bff98df867d8c195fe0fa4b81a3850a52e9e3ae7b2cc6",
+      "vermagic": "6.18.55 SMP preempt mod_unload",
+      "dependency_count": 9
+    },
+    "xe": {
+      "file": "lib/modules/6.18.55/kernel/drivers/gpu/drm/xe/xe.ko",
+      "sha256": "b8e2618fb49e795d855302f77aa2aca46ef0068f252e650cd42966e4b770d34a",
+      "vermagic": "6.18.55 SMP preempt mod_unload",
+      "dependency_count": 11
+    },
+    "radeon": {
+      "file": "lib/modules/6.18.55/kernel/drivers/gpu/drm/radeon/radeon.ko",
+      "sha256": "26df72950f37239386fb47f30ecb1dcc0563925342cc0e2132fa56d3cb5f6a2d",
+      "vermagic": "6.18.55 SMP preempt mod_unload",
+      "dependency_count": 7
+    }
+  },
+  "scope": "Installed artifacts only; physical initialization pending"
+}

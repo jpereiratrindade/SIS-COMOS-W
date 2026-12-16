@@ -1,6 +1,6 @@
 {
   "schema": "comos.graph.hardware.experiment.v1",
-  "status": "reference-kernel-and-packages-built; image-composition-resume-pending",
+  "status": "verified-image-candidate; physical-acceptance-pending",
   "baseline_commit": "73318af",
   "foundation_commit": "a24c5f8fcc95c7a8b59b93e6e0c855080c2a88a5",
   "branch": "experiment/comos-integration-exp01",
@@ -10,13 +10,60 @@
     "policy": 4,
     "integration": 11,
     "boot": 11,
-    "result": "passed"
+    "result": "passed",
+    "firmware_actual_artifact_checks": 3
   },
-  "effective_kernel_gpu_configuration": "verified; kernel and modules compiled",
-  "reference_wayland_client_new_image": "pending",
-  "sis_graph_new_image": "pending",
+  "effective_kernel_gpu_configuration": "compiled and installed; vermagic and dependency inventories verified",
+  "reference_wayland_client_new_image": "visible in OVMF/USB3 VM; not physical acceptance",
+  "sis_graph_new_image": "visible in OVMF/USB2, USB3 and default-menu VM trials; not physical acceptance",
   "physical_acceptance": "pending",
   "source_download": "Toolbox proxy rejected firmware download; host fetched exact official Buildroot archive, verified prescribed SHA256, and Buildroot resumed with hash checks enabled",
   "scope": "Existing Linux/Buildroot DRM-KMS/Weston-Pixman integration; no Debian migration or new subsystem",
-  "firmware_gate": "575 declared files present; 8 source-reviewed conditional gaps; mandatory-file and stale-review negative tests passed"
+  "firmware_gate": "575 declared files present; 8 source-reviewed conditional gaps; mandatory-file and stale-review negative tests passed",
+  "image": {
+    "path": "output/live-uefi-x86_64-comos-w-graph-hardware-exp01/images/disk.img",
+    "bytes": 1465962496,
+    "sha256": "77f87a97c7644ee4914c71a3fb80bf938aa714ee496acb1b112662be5af4a02b",
+    "build_commit": "ae2f782560eb189ae4a785cff0f1a27200f52fca",
+    "published_to_git": false
+  },
+  "virtual_trials": {
+    "qemu-reference-usb3": {
+      "result": "passed in virtual hardware",
+      "observation": "Animated reference pattern visibly inspected; USB removed; Esc returned to login prompt",
+      "image_sha256": "77f87a97c7644ee4914c71a3fb80bf938aa714ee496acb1b112662be5af4a02b"
+    },
+    "qemu-sis-usb2": {
+      "result": "passed in virtual hardware",
+      "observation": "SIS-GRAPH visibly inspected after virtual USB2 removal",
+      "image_sha256": "77f87a97c7644ee4914c71a3fb80bf938aa714ee496acb1b112662be5af4a02b"
+    },
+    "qemu-sis-workspace": {
+      "result": "passed in virtual hardware",
+      "observation": "SIS-GRAPH visibly inspected after workspace restart (code 40)",
+      "image_sha256": "77f87a97c7644ee4914c71a3fb80bf938aa714ee496acb1b112662be5af4a02b"
+    },
+    "qemu-default-usb3": {
+      "result": "passed in virtual hardware",
+      "observation": "SIS-GRAPH visibly inspected using untouched default GRUB entry and after USB removal",
+      "image_sha256": "77f87a97c7644ee4914c71a3fb80bf938aa714ee496acb1b112662be5af4a02b"
+    },
+    "qemu-sis-poweroff": {
+      "result": "passed in virtual hardware",
+      "observation": "SIS-GRAPH keyboard action returned code 43; guest powered off; QEMU exited 0",
+      "image_sha256": "77f87a97c7644ee4914c71a3fb80bf938aa714ee496acb1b112662be5af4a02b"
+    },
+    "qemu-sis-reboot": {
+      "result": "passed in virtual hardware",
+      "observation": "SIS-GRAPH keyboard action returned code 42; guest restarted; interface visibly inspected on next default boot",
+      "image_sha256": "77f87a97c7644ee4914c71a3fb80bf938aa714ee496acb1b112662be5af4a02b"
+    },
+    "qemu-sis-input-focused": {
+      "result": "passed in virtual hardware",
+      "observation": "Pointer click visibly opened System menu after focus; keyboard exit code 41 returned to console",
+      "image_sha256": "77f87a97c7644ee4914c71a3fb80bf938aa714ee496acb1b112662be5af4a02b"
+    }
+  },
+  "old_output_verified_files": 12,
+  "runtime_composition_receipt_matches_sources": true
 }

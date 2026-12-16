@@ -1,6 +1,6 @@
 # COMOS-W GRAPH hardware integration experiment
 
-Status: candidate under construction; physical acceptance pending.
+Status: verified image candidate; seven virtual trials passed; physical acceptance pending.
 Scope: repair the existing Buildroot Linux -> DRM/KMS -> Weston/Pixman ->
 Wayland -> SIS-GRAPH composition. Debian experiment is suspended and removed.
 No Qt, framebuffer backend, replacement supervisor or distribution migration.
@@ -170,3 +170,50 @@ Actual-artifact negative checks removed mandatory Navi31 DMCUB firmware from a
 private target copy and changed reviewed source in a private build copy: both
 were rejected. Originals were preserved. Physical firmware initialization and
 monitor output remain separate acceptance requirements.
+
+## Measured candidate delivery
+
+Image: `output/live-uefi-x86_64-comos-w-graph-hardware-exp01/images/disk.img`
+
+- Size: 1,465,962,496 bytes.
+- SHA-256: `77f87a97c7644ee4914c71a3fb80bf938aa714ee496acb1b112662be5af4a02b`.
+- Payload source commit: `ae2f782560eb189ae4a785cff0f1a27200f52fca`, clean when
+  provenance was generated; Foundation remained clean at its existing pin.
+- Successful ASSEMBLY receipt matches all current composition source inputs.
+  Subsequent test-harness/evidence changes do not change the image payload.
+- 115 Buildroot package/dependency entries exported using official `show-info`.
+- 26 targeted policy/integration/boot tests passed, plus three real-artifact
+  firmware checks including mandatory-file and stale-review rejection.
+- Static verification passed: checksums, kernel/BusyBox boot configuration,
+  module/firmware inventory, final GPT copies, partition bytes, EFI payloads and
+  GRUB safety policy. All four selected physical-driver modules are installed
+  with kernel-matched vermagic and existing dependency files.
+- OVMF + USB3: upstream Weston simple-shm pattern visible, retained after USB
+  removal; Escape returned to the login prompt. Weston logs identify DRM,
+  `/dev/dri/card0`, seatd and Pixman on virtual Bochs hardware.
+- OVMF + USB2: SIS-GRAPH interface visible before/after virtual USB removal.
+- Untouched default GRUB menu + USB3: SIS-GRAPH interface visible in RAM mode.
+- SIS-GRAPH workspace restart, computer reboot and poweroff passed through real
+  UI keyboard requests (codes 40/42/43). Interface reappeared after reboot.
+- USB tablet motion/click visibly opened System menu; keyboard request 41 returned
+  to console. First simultaneous motion/press probe did not open the menu;
+  allowing compositor focus before pressing corrected the test injection. Both
+  observations are retained. No SIS-GRAPH pointer code was changed.
+- Every virtual trial retained image bytes and its separate labeled EXT4 control
+  disk unchanged. No physical disks were attached.
+- Offline finalized-EXT4 inspection confirmed locked root/seat accounts and
+  recovery credential equality with the existing external hash, without exposing
+  it. Successful operator authentication remains a distinct acceptance item.
+- Old output: configuration and 11 regular image artifacts retain both SHA-256
+  and nanosecond modification timestamps. No old cache/image was cleaned.
+
+Raw serial logs, screenshots, results, firmware review and image manifests are
+under `development/evidence/COMOS-GRAPH-HARDWARE-EXP01/`. Large build logs and
+images stay in ignored output directories; build-runs.json records their hashes
+and locations. Git delivery carries code and evidence, not the 1.4 GiB disk.
+
+No physical USB was written. No AMD/Intel monitor compatibility is accepted from
+these Bochs virtual trials. Physical test, driver/firmware initialization on each
+actual GPU, monitor output, input, recovery authentication and physical power
+operations remain pending. NVIDIA and the exceptional firmware paths above are
+not established by this candidate. No merge to main or acceptance tag is implied.

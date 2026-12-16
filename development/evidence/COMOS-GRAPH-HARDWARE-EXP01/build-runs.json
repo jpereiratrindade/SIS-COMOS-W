@@ -1,0 +1,68 @@
+[
+  {
+    "schema": "comos.part.execution.v1",
+    "part": "assembly",
+    "state": "failed",
+    "commands": [
+      [
+        "make",
+        "-C",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS/.cache/buildroot-2026.08.1",
+        "O=/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph-hardware-exp01",
+        "BR2_EXTERNAL=/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/dependencies/SIS-COMOS:/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W",
+        "-j8"
+      ]
+    ],
+    "exit_code": 2,
+    "elapsed_seconds": 552.377932,
+    "validation": "host execution/staging only; no graphical or hardware acceptance",
+    "record_sha256": "16ebb7089562164847489c5676eeca3cc3e11c8535aef2af686ae812c26c2878",
+    "log_sha256": "9d6c06184d7ac3c01fc34593babe649104a3dd9cbcf94d295f68edbcc60a37ea",
+    "local_record": "output/live-uefi-x86_64-comos-w-graph-hardware-exp01/comos-build-evidence/1797430053240565682.json",
+    "local_log": "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph-hardware-exp01/comos-build-evidence/1797430053240565682.log"
+  },
+  {
+    "schema": "comos.part.execution.v1",
+    "part": "assembly",
+    "state": "failed",
+    "commands": [
+      [
+        "make",
+        "-C",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS/.cache/buildroot-2026.08.1",
+        "O=/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph-hardware-exp01",
+        "BR2_EXTERNAL=/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/dependencies/SIS-COMOS:/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W",
+        "-j8"
+      ]
+    ],
+    "exit_code": 2,
+    "elapsed_seconds": 507.616332,
+    "validation": "host execution/staging only; no graphical or hardware acceptance",
+    "record_sha256": "fa527e0e5ba2cd10bddb5595ae7a2a65bb6cc0d00a49dea447ca8960b23dd23f",
+    "log_sha256": "e8d429230c6c712bf6b0e0b9471da5638d9f362d0456b7807e105cb1e6b5510a",
+    "local_record": "output/live-uefi-x86_64-comos-w-graph-hardware-exp01/comos-build-evidence/1797430749223009073.json",
+    "local_log": "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph-hardware-exp01/comos-build-evidence/1797430749223009073.log"
+  },
+  {
+    "schema": "comos.part.execution.v1",
+    "part": "assembly",
+    "state": "built",
+    "commands": [
+      [
+        "make",
+        "-C",
+        "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS/.cache/buildroot-2026.08.1",
+        "O=/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph-hardware-exp01",
+        "BR2_EXTERNAL=/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/dependencies/SIS-COMOS:/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W",
+        "-j8"
+      ]
+    ],
+    "exit_code": 0,
+    "elapsed_seconds": 33.527071,
+    "validation": "host execution/staging only; no graphical or hardware acceptance",
+    "record_sha256": "1898c4ff70f72cb5b4e49baf77e91592be53c123a67f65e9849221a7893268e2",
+    "log_sha256": "8895581087ff01d1027c10aac10e5dae5d8172c9c980763a25e84412a5041114",
+    "local_record": "output/live-uefi-x86_64-comos-w-graph-hardware-exp01/comos-build-evidence/1797431485076368367.json",
+    "local_log": "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph-hardware-exp01/comos-build-evidence/1797431485076368367.log"
+  }
+]

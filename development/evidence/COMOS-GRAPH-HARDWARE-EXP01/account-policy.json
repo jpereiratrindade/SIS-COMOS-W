@@ -1,0 +1,7 @@
+{
+  "root_locked": true,
+  "seat_account_locked": true,
+  "recovery_hash_matches_external_operator_file": true,
+  "recovery_password_not_recorded": true,
+  "scope": "Finalized EXT4 account policy; successful interactive authentication remains physical/operator acceptance"
+}

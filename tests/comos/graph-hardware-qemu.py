@@ -89,6 +89,8 @@ def trial(a):
             controller = ['-device', 'qemu-xhci,id=usb'] if a.transport == 'usb3' else ['-device', 'ich9-usb-ehci1,id=usb']
             cmd += controller + ['-drive', f'file={disk},format=raw,if=none,id=stick,snapshot=on',
                                  '-device', 'usb-storage,bus=usb.0,drive=stick,id=bootusb']
+        if a.pointer_test:
+            cmd += ['-device', 'usb-tablet,bus=usb.0']
         result['command'] = cmd
         serial = evidence/'serial.log'
         with (evidence/'host.log').open('w') as host, serial.open('wb') as log:
@@ -131,6 +133,25 @@ def trial(a):
                 else:
                     time.sleep(min(a.timeout, 45))
                 monitor.call('screendump', {'filename':str(evidence/'screen.ppm')})
+                if a.pointer_test:
+                    with (evidence/'screen.ppm').open('rb') as f:
+                        if f.readline().strip() != b'P6':
+                            raise RuntimeError('Unexpected screenshot format')
+                        width, height = map(int, f.readline().split())
+                    monitor.call('input-send-event', {'events':[
+                        {'type':'abs','data':{'axis':'x','value':40*32767//width}},
+                        {'type':'abs','data':{'axis':'y','value':10*32767//height}}]})
+                    # Allow the compositor to deliver pointer enter/focus before
+                    # pressing; an initial click can be consumed for activation.
+                    time.sleep(0.5)
+                    monitor.call('input-send-event', {'events':[{'type':'btn','data':{'button':'left','down':True}}]})
+                    time.sleep(0.2)
+                    monitor.call('input-send-event', {'events':[{'type':'btn','data':{'button':'left','down':False}}]})
+                    time.sleep(1)
+                    monitor.call('screendump', {'filename':str(evidence/'mouse-menu.ppm')})
+                    monitor.call('human-monitor-command', {'command-line':'sendkey esc'})
+                    time.sleep(0.5)
+                    result['pointer_click_injected'] = True
                 if a.action != 'none':
                     indexes = {'exit-console': 2, 'restart-workspace': 3, 'reboot': 4, 'poweroff': 5}
                     def key(name):
@@ -203,6 +224,7 @@ if __name__ == '__main__':
     p.add_argument('--client', choices=['sis-graph','reference'], default='sis-graph')
     p.add_argument('--transport', choices=['virtio','usb2','usb3'], default='usb3')
     p.add_argument('--default-menu', action='store_true')
+    p.add_argument('--pointer-test', action='store_true')
     p.add_argument('--action', choices=['none','exit-console','restart-workspace','reboot','poweroff'], default='none')
     p.add_argument('--timeout', type=int, default=120)
     a = p.parse_args()
@@ -210,4 +232,6 @@ if __name__ == '__main__':
         p.error('Default menu launches SIS-GRAPH')
     if a.action != 'none' and (a.client != 'sis-graph' or a.default_menu):
         p.error('UI actions require SIS-GRAPH diagnostic trial')
+    if a.pointer_test and (a.client != 'sis-graph' or a.default_menu or a.transport == 'virtio'):
+        p.error('Pointer test requires SIS-GRAPH USB diagnostic trial')
     raise SystemExit(trial(a))

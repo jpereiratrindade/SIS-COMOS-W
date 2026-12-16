@@ -1,0 +1,10 @@
+bzImage: OK
+rootfs.ext4: OK
+comos-w-live-data.ext4: OK
+comos-w-ram.cpio.gz: OK
+disk.img: OK
+LIVE-PARTUUIDS.txt: OK
+COMOS-W-LIVE-PROFILE.txt: OK
+COMOS-W-AMDGPU-MANIFEST.json: OK
+COMOS-W-BOOT-MANIFEST.json: OK
+PASS: final disk GPT, root/data bytes, EFI payloads and GRUB policy
