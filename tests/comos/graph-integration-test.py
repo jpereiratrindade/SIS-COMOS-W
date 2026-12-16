@@ -92,7 +92,7 @@ class Integration(unittest.TestCase):
 
 
 class Session(unittest.TestCase):
-    def run_session(self, exit_code=41, compositor_fails=False):
+    def run_session(self, exit_code=41, compositor_fails=False, client_mode="sis-graph"):
         with tempfile.TemporaryDirectory() as temp:
             base = Path(temp)
             runtime = base/'runtime'; runtime.mkdir()
@@ -110,10 +110,11 @@ class Session(unittest.TestCase):
             text = (ROOT/'board/comos-w-graph/comos-graph-session').read_text()
             for old, new in [('/data/workstation', str(home)), ('/run/comos-w/user', str(runtime)),
                              ('/usr/share/fonts/dejavu/DejaVuSans.ttf', str(font)),
-                             ('/usr/bin/sis-graph-wayland', str(client))]:
+                             ('/usr/bin/sis-graph-wayland', str(client)),
+                             ('/usr/bin/weston-simple-shm', str(client))]:
                 text = text.replace(old, new)
             script = base/'session'; script.write_text(text)
-            return subprocess.run(['sh', str(script)], env=dict(os.environ, PATH=str(tools)+':'+os.environ['PATH']),
+            return subprocess.run(['sh', str(script), client_mode], env=dict(os.environ, PATH=str(tools)+':'+os.environ['PATH']),
                                   capture_output=True, text=True, timeout=15)
 
     def test_lifecycle_codes_survive_supervision(self):
@@ -121,6 +122,16 @@ class Session(unittest.TestCase):
             result = self.run_session(code)
             self.assertEqual(result.returncode, code, result.stderr)
             self.assertIn('client exit='+str(code), result.stderr)
+
+    def test_reference_client_uses_same_unprivileged_session(self):
+        result = self.run_session(exit_code=0, client_mode='reference')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('launching reference', result.stderr)
+
+    def test_unknown_client_refused(self):
+        result = self.run_session(client_mode='arbitrary-command')
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn('invalid client', result.stderr)
 
     def test_compositor_failure_is_diagnosed(self):
         result = self.run_session(compositor_fails=True)

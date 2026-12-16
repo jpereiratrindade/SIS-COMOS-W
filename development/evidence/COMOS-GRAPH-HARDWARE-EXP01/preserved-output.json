@@ -1,0 +1,50 @@
+{
+  "output/live-uefi-x86_64-comos-w-graph/.config": {
+    "sha256": "050b7b9e83a6cfffd329d06e5984d554f4253232ad042ab429aa6ea1480e76d1",
+    "mtime_ns": 1797424967784481882
+  },
+  "output/live-uefi-x86_64-comos-w-graph/images/COMOS-W-BOOT-MANIFEST.json": {
+    "sha256": "529efa1e45ca7b19c08b2be35e45cfaec809211ae1e13752764ca68ac60c3b83",
+    "mtime_ns": 1797425206421052843
+  },
+  "output/live-uefi-x86_64-comos-w-graph/images/COMOS-W-LIVE-PROFILE.txt": {
+    "sha256": "fd9d63f006fed497d836138b7a738ac4ac66f5609373f915c9db0f1ee148d339",
+    "mtime_ns": 1797425197244250945
+  },
+  "output/live-uefi-x86_64-comos-w-graph/images/COMOS-W-LIVE-SHA256SUMS": {
+    "sha256": "c9f0c28f6b66accfb8b1fb7e504f424aa83f7cb84970e58ae67025dcd38a8892",
+    "mtime_ns": 1797425206426639576
+  },
+  "output/live-uefi-x86_64-comos-w-graph/images/LIVE-PARTUUIDS.txt": {
+    "sha256": "0e01a85996f8a4c1a990b619e355ea43601378df0767133a78cd09238de60471",
+    "mtime_ns": 1797425201665643652
+  },
+  "output/live-uefi-x86_64-comos-w-graph/images/bzImage": {
+    "sha256": "f3e226cb0ba451c2c771a2fb4fd93ed41f0d9d49e5ab1763d6b63ece4ab82120",
+    "mtime_ns": 1797425037972783885
+  },
+  "output/live-uefi-x86_64-comos-w-graph/images/comos-w-live-data.ext4": {
+    "sha256": "845482a8917107dbb34ac1a01df7f4b40f6cfcbed5b94aa4c148f20915d80922",
+    "mtime_ns": 1797425200477644668
+  },
+  "output/live-uefi-x86_64-comos-w-graph/images/comos-w-ram.cpio.gz": {
+    "sha256": "ccc7d7bfbca503cb429521e5aa97c6b26e3aba90abdb00840efa33a4a01ac3a5",
+    "mtime_ns": 1797425200433644706
+  },
+  "output/live-uefi-x86_64-comos-w-graph/images/disk.img": {
+    "sha256": "6cea0b8510afe033aa16f600c4f42243fe7d0d55d47d3c20841babe21a509914",
+    "mtime_ns": 1797425201659643657
+  },
+  "output/live-uefi-x86_64-comos-w-graph/images/efi-part.vfat": {
+    "sha256": "d394e7128526c35dcd85c102c32aa4dc4511a89aacb8dd73ff64135237e80c46",
+    "mtime_ns": 1797425200604644560
+  },
+  "output/live-uefi-x86_64-comos-w-graph/images/genimage-efi.cfg": {
+    "sha256": "1bad6cf3cb91714b6d6ceb5a80afa2ad012924fc54eec4f7c1bc6508abbd0580",
+    "mtime_ns": 1797425200527131024
+  },
+  "output/live-uefi-x86_64-comos-w-graph/images/rootfs.ext2": {
+    "sha256": "4fb970164000f556e9ef37d4abaf8aca410dc31b93d52fb2b6eed4cdbdbabe7c",
+    "mtime_ns": 1797425197092647566
+  }
+}

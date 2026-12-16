@@ -1,0 +1,34 @@
+{
+  "scope": "Fedora host observation; COMOS physical acceptance pending",
+  "gpus": {
+    "card1": {
+      "pci": "0000:03:00.0",
+      "vendor": "0x1002",
+      "device": "0x744c",
+      "driver": "amdgpu",
+      "boot_vga": "1",
+      "connectors": {
+        "card1-HDMI-A-1": "connected",
+        "card1-DP-2": "connected",
+        "card1-Writeback-1": "unknown",
+        "card1-DP-3": "disconnected",
+        "card1-DP-1": "disconnected"
+      }
+    },
+    "card0": {
+      "pci": "0000:12:00.0",
+      "vendor": "0x1002",
+      "device": "0x164e",
+      "driver": "amdgpu",
+      "boot_vga": "0",
+      "connectors": {
+        "card0-DP-8": "disconnected",
+        "card0-DP-6": "disconnected",
+        "card0-DP-4": "disconnected",
+        "card0-Writeback-2": "unknown",
+        "card0-DP-7": "disconnected",
+        "card0-DP-5": "disconnected"
+      }
+    }
+  }
+}

@@ -23,8 +23,13 @@ finish() {
 trap finish EXIT
 trap 'exit 1' INT TERM HUP
 fail() { echo "GRAPH-SESSION: FAIL: $*" >&2; exit 1; }
+client=${1:-sis-graph}
+case "$client" in
+    sis-graph) [ -x /usr/bin/sis-graph-wayland ] || fail 'missing client executable';;
+    reference) [ -x /usr/bin/weston-simple-shm ] || fail 'missing reference client';;
+    *) fail 'invalid client';;
+esac
 [ -d "$XDG_RUNTIME_DIR" ] && [ ! -L "$XDG_RUNTIME_DIR" ] && [ "$(stat -c '%u:%g:%a' "$XDG_RUNTIME_DIR")" = 1000:1000:700 ] || fail 'invalid private runtime directory'
-[ -x /usr/bin/sis-graph-wayland ] || fail 'missing client executable'
 command -v weston >/dev/null || fail 'missing Weston'
 [ -f "$SIS_GRAPH_FONT" ] || fail 'missing font'
 cd "$HOME" || fail 'workstation data unavailable'
@@ -38,8 +43,11 @@ for i in $(seq 1 15); do
     sleep 1
 done
 [ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ] || fail 'Weston socket timeout'
-echo 'GRAPH-SESSION: compositor socket ready; launching SIS-GRAPH' >&2
-/usr/bin/sis-graph-wayland --fullscreen --comos-seat &
+echo "GRAPH-SESSION: compositor socket ready; launching $client" >&2
+case "$client" in
+    sis-graph) /usr/bin/sis-graph-wayland --fullscreen --comos-seat &;;
+    reference) /usr/bin/weston-simple-shm &;;
+esac
 cpid=$!
 echo 'GRAPH-SESSION: monitoring compositor and client lifecycle' >&2
 while kill -0 "$cpid" 2>/dev/null; do

@@ -1,0 +1,9 @@
+test_forbidden (__main__.Policy.test_forbidden) ... ok
+test_kconfig_capabilities (__main__.Policy.test_kconfig_capabilities) ... ok
+test_password_file (__main__.Policy.test_password_file) ... ok
+test_required (__main__.Policy.test_required) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.001s
+
+OK

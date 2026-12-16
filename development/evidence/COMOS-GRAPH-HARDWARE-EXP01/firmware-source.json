@@ -1,0 +1,21 @@
+{
+  "version": "20260810",
+  "archive": "linux-firmware-20260810.tar.xz",
+  "archive_sha256": "ac17c34fe73756926a961fbafadf8d8f07a3bd2dd2f4ea31a0fb5d50c714a49a",
+  "download_url": "https://sources.buildroot.net/linux-firmware/linux-firmware-20260810.tar.xz",
+  "selection": [
+    "amdgpu",
+    "i915",
+    "xe",
+    "radeon"
+  ],
+  "recipe_sha256": "8a20c416973005a853342a1b68bedc2b3911e77e84477ca4afd40ba20f77c486",
+  "hash_policy_sha256": "145132bd7c75e25b4de4fc1f83d681aefbee83a76f50972bbbd68f499a6b0e46",
+  "license_files": {
+    "WHENCE": "7b828cc147af7a6cd397a9cd33c23eb95f7725b6bf96fa428261198eb93bbd75",
+    "LICENSES/LICENSE.amdgpu": "572872598565dc3513470de971a32bf9db301f47afeef3636345eadae33b2eee",
+    "LICENSES/LICENSE.i915": "8542aeabf2761935122d693561e16766ce1bcc2b0d003204f9040b7d6d929f2e",
+    "LICENSES/LICENSE.xe": "26b3c946f1f378ff25bb3bb7c365d108a2bc0bf08619e5e08bc0e4f9aaa6ee1e",
+    "LICENSES/LICENSE.radeon": "fc6223d4bfe9f2f9e2eddc44b9fe5721d0caf49f01cb08d602906add686d8c6f"
+  }
+}

@@ -1,0 +1,16 @@
+test_bad_secondary_gpt (__main__.BootTests.test_bad_secondary_gpt) ... ok
+test_effective_config_requires_builtin (__main__.BootTests.test_effective_config_requires_builtin) ... ok
+test_gpt_both_copies (__main__.BootTests.test_gpt_both_copies) ... ok
+test_gpt_larger_media_requires_relocation (__main__.BootTests.test_gpt_larger_media_requires_relocation) ... ok
+test_grub_policy (__main__.BootTests.test_grub_policy) ... ok
+test_missing_initrd_rejected (__main__.BootTests.test_missing_initrd_rejected) ... ok
+test_newc_roundtrip (__main__.BootTests.test_newc_roundtrip) ... ok
+test_partition_bytes (__main__.BootTests.test_partition_bytes) ... ok
+test_persistence_rejected_on_ram (__main__.BootTests.test_persistence_rejected_on_ram) ... ok
+test_serial_rejected_on_physical_default (__main__.BootTests.test_serial_rejected_on_physical_default) ... ok
+test_target_absolute_symlink_not_host (__main__.BootTests.test_target_absolute_symlink_not_host) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 0.006s
+
+OK

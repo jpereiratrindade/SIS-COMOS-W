@@ -6,7 +6,7 @@
   "defconfig": "configs/comos_w_graph_live_x86_64_defconfig",
   "policy": "tests/comos/graph-live-policy.py",
   "boot_script": "board/comos-w-live/post-image-efi.sh",
-  "elf_entries": ["/usr/bin/sis-graph-wayland", "/usr/bin/weston"],
+  "elf_entries": ["/usr/bin/sis-graph-wayland", "/usr/bin/weston", "/usr/bin/weston-simple-shm", "/sbin/udevd"],
   "graph_cache_options": {
     "SIS_GRAPH_CXX26": "OFF", "SIS_GRAPH_NATIVE_SEAT": "ON",
     "SIS_GRAPH_TYPOGRAPHY": "ON", "SIS_GRAPH_WAYLAND": "ON", "SIS_GRAPH_X11": "OFF"

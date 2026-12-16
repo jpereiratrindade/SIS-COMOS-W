@@ -37,3 +37,8 @@ copy without mounting or changing the cache image. The measured QEMU trial
 reached console recovery and exposed a missing GRAPH shared library. Packaging
 is fixed and the target ELF check passes after a separate GRAPH-only rebuild;
 full image and graphical acceptance remain pending.
+
+Hardware integration candidate (AMDGPU, Intel/Radeon firmware, upstream eudev/KMS
+selection and reference Wayland client): see
+[GRAPH-HARDWARE-EXP01](docs/comos/workstation/GRAPH-HARDWARE-EXP01.md).
+It uses a separate output; physical display acceptance remains pending.

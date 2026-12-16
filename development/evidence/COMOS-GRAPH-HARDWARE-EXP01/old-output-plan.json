@@ -1,0 +1,564 @@
+{
+  "schema": "comos.cache.migration.v1",
+  "buildroot": "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS/.cache/buildroot-2026.08.1",
+  "output": "/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph",
+  "old_foundation_commit": "383db03a00eb130d797d752bae85b9645dfff940",
+  "foundation_commit": "a24c5f8fcc95c7a8b59b93e6e0c855080c2a88a5",
+  "foundation_runtime_changes": [],
+  "config_sha256": "050b7b9e83a6cfffd329d06e5984d554f4253232ad042ab429aa6ea1480e76d1",
+  "configuration_differences": {
+    "BR2_TARGET_ROOTFS_EXT2_SIZE": {
+      "before": "\"512M\"",
+      "after": "\"1024M\""
+    },
+    "BR2_PACKAGE_LINUX_FIRMWARE": {
+      "before": "n",
+      "after": "y"
+    },
+    "BR2_PACKAGE_LINUX_FIRMWARE_AMDGPU": {
+      "before": "n",
+      "after": "y"
+    }
+  },
+  "unsupported_changes": [
+    "BR2_TARGET_ROOTFS_EXT2_SIZE",
+    "BR2_PACKAGE_LINUX_FIRMWARE",
+    "BR2_PACKAGE_LINUX_FIRMWARE_AMDGPU"
+  ],
+  "graph_source_differences": [],
+  "graph_configuration_differences": {},
+  "boot_gaps": [
+    "board/comos-w-live/linux.fragment:CONFIG_DRM_AMDGPU=m",
+    "board/comos-w-live/linux.fragment:CONFIG_DRM_AMD_DC=y"
+  ],
+  "admission": "refused",
+  "allowed_operations": [],
+  "required_followup": [
+    "reconcile BusyBox fragment",
+    "reconfigure/build only affected BusyBox/kernel",
+    "verify BOOT before ASSEMBLY"
+  ],
+  "protected": {
+    "build/linux-6.18.55/.stamp_built": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mtime_ns": 1797425037264784493,
+      "size": 0
+    },
+    "build/linux-6.18.55/.stamp_configured": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mtime_ns": 1797424976110836938,
+      "size": 0
+    },
+    "build/linux-6.18.55/.stamp_dotconfig": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mtime_ns": 1797424974588838243,
+      "size": 0
+    },
+    "build/linux-6.18.55/.stamp_downloaded": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mtime_ns": 1797361869792668806,
+      "size": 0
+    },
+    "build/linux-6.18.55/.stamp_extracted": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mtime_ns": 1797362675593930196,
+      "size": 0
+    },
+    "build/linux-6.18.55/.stamp_images_installed": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mtime_ns": 1797425037974783883,
+      "size": 0
+    },
+    "build/linux-6.18.55/.stamp_installed": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mtime_ns": 1797425038198783692,
+      "size": 0
+    },
+    "build/linux-6.18.55/.stamp_kconfig_fixup_done": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mtime_ns": 1797424975948837077,
+      "size": 0
+    },
+    "build/linux-6.18.55/.stamp_patched": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mtime_ns": 1797362676915929226,
+      "size": 0
+    },
+    "build/linux-6.18.55/.stamp_target_installed": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mtime_ns": 1797425037878783966,
+      "size": 0
+    },
+    "build/weston-15.0.1/.stamp_built": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mtime_ns": 1797362453759115282,
+      "size": 0
+    },
+    "build/weston-15.0.1/.stamp_configured": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mtime_ns": 1797362450608118872,
+      "size": 0
+    },
+    "build/weston-15.0.1/.stamp_downloaded": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mtime_ns": 1797361868325670438,
+      "size": 0
+    },
+    "build/weston-15.0.1/.stamp_extracted": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mtime_ns": 1797362448582121179,
+      "size": 0
+    },
+    "build/weston-15.0.1/.stamp_installed": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mtime_ns": 1797362454600114324,
+      "size": 0
+    },
+    "build/weston-15.0.1/.stamp_patched": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mtime_ns": 1797362448688121059,
+      "size": 0
+    },
+    "build/weston-15.0.1/.stamp_staging_installed": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mtime_ns": 1797362454101114892,
+      "size": 0
+    },
+    "build/weston-15.0.1/.stamp_target_installed": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mtime_ns": 1797362454391114562,
+      "size": 0
+    },
+    "build/wayland-1.24.0/.stamp_built": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mtime_ns": 1797362447669122219,
+      "size": 0
+    },
+    "build/wayland-1.24.0/.stamp_configured": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mtime_ns": 1797362447197122757,
+      "size": 0
+    },
+    "build/wayland-1.24.0/.stamp_downloaded": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mtime_ns": 1797361868229670545,
+      "size": 0
+    },
+    "build/wayland-1.24.0/.stamp_extracted": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mtime_ns": 1797362446016124103,
+      "size": 0
+    },
+    "build/wayland-1.24.0/.stamp_installed": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mtime_ns": 1797362448429121354,
+      "size": 0
+    },
+    "build/wayland-1.24.0/.stamp_patched": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mtime_ns": 1797362446113123992,
+      "size": 0
+    },
+    "build/wayland-1.24.0/.stamp_staging_installed": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mtime_ns": 1797362447967121880,
+      "size": 0
+    },
+    "build/wayland-1.24.0/.stamp_target_installed": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mtime_ns": 1797362448224121587,
+      "size": 0
+    },
+    "build/wayland-protocols-1.48/.stamp_built": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mtime_ns": 1797362445455124742,
+      "size": 0
+    },
+    "build/wayland-protocols-1.48/.stamp_configured": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mtime_ns": 1797362445344124868,
+      "size": 0
+    },
+    "build/wayland-protocols-1.48/.stamp_downloaded": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mtime_ns": 1797361867955670850,
+      "size": 0
+    },
+    "build/wayland-protocols-1.48/.stamp_extracted": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mtime_ns": 1797362444732125565,
+      "size": 0
+    },
+    "build/wayland-protocols-1.48/.stamp_installed": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mtime_ns": 1797362445917124215,
+      "size": 0
+    },
+    "build/wayland-protocols-1.48/.stamp_patched": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mtime_ns": 1797362444828125456,
+      "size": 0
+    },
+    "build/wayland-protocols-1.48/.stamp_staging_installed": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mtime_ns": 1797362445762124392,
+      "size": 0
+    },
+    "build/sis-graph-0.1.0-alpha.5/.stamp_built": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mtime_ns": 1797370404694204273,
+      "size": 0
+    },
+    "build/sis-graph-0.1.0-alpha.5/.stamp_configured": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mtime_ns": 1797370401162206279,
+      "size": 0
+    },
+    "build/sis-graph-0.1.0-alpha.5/.stamp_installed": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mtime_ns": 1797370405141204019,
+      "size": 0
+    },
+    "build/sis-graph-0.1.0-alpha.5/.stamp_rsynced": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mtime_ns": 1797370400334206750,
+      "size": 0
+    },
+    "build/sis-graph-0.1.0-alpha.5/.stamp_target_installed": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mtime_ns": 1797370404938204134,
+      "size": 0
+    },
+    "images/bzImage": {
+      "sha256": "f3e226cb0ba451c2c771a2fb4fd93ed41f0d9d49e5ab1763d6b63ece4ab82120",
+      "mtime_ns": 1797425037972783885,
+      "size": 8872960
+    },
+    "build/linux-6.18.55/arch/x86/boot/bzImage": {
+      "sha256": "f3e226cb0ba451c2c771a2fb4fd93ed41f0d9d49e5ab1763d6b63ece4ab82120",
+      "mtime_ns": 1797425022947796770,
+      "size": 8872960
+    },
+    "target/usr/bin/weston": {
+      "sha256": "72b7ed43456e166c83a39c151aa0036ec9a3d8b837f2d00ee7c013f51564e5ea",
+      "mtime_ns": 1797425191543027774,
+      "size": 14264
+    },
+    "target/usr/bin/sis-graph-wayland": {
+      "sha256": "b40ed644116cac103d9147cb00244fd5ec5db039ac37b77df996207eda01e93b",
+      "mtime_ns": 1797425191256945801,
+      "size": 55608
+    },
+    "target/usr/lib/libweston-15.so.0.0.1": {
+      "sha256": "9579b3a6c11bb2df4dcbace59dcb96d56af3597f2e999d08b0d624938868698a",
+      "mtime_ns": 1797425192202682388,
+      "size": 557184
+    },
+    "target/usr/lib/libweston-15/drm-backend.so": {
+      "sha256": "12a15f7edfbc506034d83451eb875e43fbca63566b6d3d2ba636e706ff124dbe",
+      "mtime_ns": 1797425192094542611,
+      "size": 175376
+    },
+    "target/usr/lib/weston/kiosk-shell.so": {
+      "sha256": "174977c5acb5462f98c146c1b8d3a516b72b19477007e15823cb425bc8d46c9a",
+      "mtime_ns": 1797425192636675548,
+      "size": 42376
+    },
+    "target/usr/lib/weston/libexec_weston.so.0.0.0": {
+      "sha256": "d176a43e7641ad10c6d73710731a24c11dcff603dc5763efc2aa826f2310b200",
+      "mtime_ns": 1797425192630170412,
+      "size": 141576
+    },
+    "target/usr/lib/libwayland-client.so.0.24.0": {
+      "sha256": "473e1ef02b10a7d21809ef3aedfcf4b9e7505d9565be959faa9d886328219e52",
+      "mtime_ns": 1797425192025335438,
+      "size": 76456
+    },
+    "target/usr/lib/libwayland-cursor.so.0.24.0": {
+      "sha256": "57529abd243d433981755e166af5a2ad253a74fee3a8d1d69c077de6d9b92cca",
+      "mtime_ns": 1797425192815216561,
+      "size": 35184
+    },
+    "target/usr/lib/libwayland-egl.so.1.24.0": {
+      "sha256": "e91dd9482cec5a68903c13d4f95d32fe96cdb27ee090e47495e2ec7dc34f3c9b",
+      "mtime_ns": 1797425192772182529,
+      "size": 14032
+    },
+    "target/usr/lib/libwayland-server.so.0.24.0": {
+      "sha256": "44a7c350ef61a224af94458881eee336a725d4cb24bb9443af3ca10df81fa92b",
+      "mtime_ns": 1797425192070123021,
+      "size": 96968
+    },
+    "target/usr/lib/libsis_graph_core.so": {
+      "sha256": "3426ffd5698342e9cd7bb5ebab49ac771d70b8c8ba14ff5041893af8d70b45bf",
+      "mtime_ns": 1797425192160579121,
+      "size": 14104
+    },
+    "target/usr/lib/libsis_graph_vector.so": {
+      "sha256": "b08883fd229ed8eb27b7114b1b718e13785eb6bcd9ec4384355e9c1fb53511be",
+      "mtime_ns": 1797425192304337679,
+      "size": 79880
+    }
+  },
+  "sources": {
+    "configuration": {
+      "Config.in": {
+        "sha256": "da0c3bcc29ee945631a82b7bf002710c77fa6a3843a7aeb32bec25c5f2064bc8",
+        "mode": 420
+      },
+      "configs/comos_w_graph_live_x86_64_defconfig": {
+        "sha256": "66d6ad0a59b044c969aea0af606bf4b7153bd3ff3cecef4134356b5513789e13",
+        "mode": 420
+      },
+      "contracts/workstation-parts.json": {
+        "sha256": "d09dc07e09d4a4d125a864cbd830f6488e26d494eacf89a83ecd87aa3b81218f",
+        "mode": 420
+      },
+      "external.desc": {
+        "sha256": "b83119e05d978e013298362430daa6cd97bdc2da6d2c25d229365e0eb581ccd2",
+        "mode": 420
+      },
+      "external.mk": {
+        "sha256": "9400196b34d73a93d796f81d20a3c6ece5ec478a3610bd361228080b850ad132",
+        "mode": 420
+      },
+      "package/sis-graph/Config.in": {
+        "sha256": "ee25dced673f3f35b143e352b20dfb78ed5b57f7e889ad9ab23bfdfafe5dd421",
+        "mode": 420
+      },
+      "package/sis-graph/sis-graph.mk": {
+        "sha256": "f598ba8143dc8de2a9c01bbc263b07a0368ac96512cfb71de80d79ae0a05116a",
+        "mode": 420
+      }
+    },
+    "session": {
+      "board/comos-w-graph/comos-graph-session": {
+        "sha256": "3a6e68dd615a2c8d995d8774b8f3b57298a497846ab9c45c0fb3e7144187087a",
+        "mode": 493
+      },
+      "board/comos-w-graph/comos-graph-start": {
+        "sha256": "9fe472b9ce21eeb296167dfb41416bdd8273a63ebbe0470a0539298e5e265573",
+        "mode": 493
+      },
+      "board/comos-w-seat/rootfs/etc/init.d/S90comos-seat": {
+        "sha256": "f72a0daa7d91af1679391033e00aba38d3bda6820a5c0cb6b8ae9f839b5ebd9e",
+        "mode": 493
+      },
+      "board/comos-w-seat/rootfs/usr/sbin/comos-seat-cleanup": {
+        "sha256": "01b8babb1b9f2fb9eba044760921a7fc7f516d3387f25e510a60085d3620b847",
+        "mode": 493
+      },
+      "board/comos-w-seat/rootfs/usr/sbin/comos-seat-loop": {
+        "sha256": "641488caf40334a3a42752d340fdb56585302dce52891d90f3f723c0f3ed59b3",
+        "mode": 493
+      }
+    },
+    "graph": {
+      "graph/CMakeLists.txt": {
+        "sha256": "7ab33c213e8ad087ca893418c616a2ef9cae74dfb605f490ef30858d03030978",
+        "mode": 420
+      },
+      "graph/COPYING": {
+        "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+        "mode": 420
+      },
+      "graph/include/sis/graph/core.hpp": {
+        "sha256": "86156acab7754b93132ff1cbe3a4893bd86fc61d86bbabbaecc949d0925d1de8",
+        "mode": 420
+      },
+      "graph/include/sis/graph/lifecycle.hpp": {
+        "sha256": "9f86a3fba82567e55c9a44e7374d37fe5ae889d23fd4040ba1ff63da5cecf12b",
+        "mode": 420
+      },
+      "graph/include/sis/graph/presentation.hpp": {
+        "sha256": "0f85b2cd978d90c8c50e0d209a8011a623eeadbbd9a13263ccf5a995b4a58992",
+        "mode": 420
+      },
+      "graph/include/sis/graph/session.hpp": {
+        "sha256": "5b8433a828abed88aea124b5a6cca02e337fed60ef652db24391785cdc06161b",
+        "mode": 420
+      },
+      "graph/include/sis/graph/typography.hpp": {
+        "sha256": "12aaff99476b82bdbca78c0ef73eaf6a0e2d857e3f703c819eca96285e9e5f75",
+        "mode": 420
+      },
+      "graph/include/sis/graph/vector.hpp": {
+        "sha256": "8ac590ab141c2ec735e1dbe15f6541f5af739eef447b7aa0a3695835d6283528",
+        "mode": 420
+      },
+      "graph/include/sis/graph/windows.hpp": {
+        "sha256": "07a64f393875ce92d715ff67a5fb8a47580b61ac91635a2a567cf27a94b0df99",
+        "mode": 420
+      },
+      "graph/src/core.cpp": {
+        "sha256": "597446198e2602e91d903ac13eaeabc3d644b6184c7583c02453babb4cec523f",
+        "mode": 420
+      },
+      "graph/src/demo.cpp": {
+        "sha256": "4cc6dc24f912040d605e3ab3cbb8c65085d24e43e9d075de24003b9961030aef",
+        "mode": 420
+      },
+      "graph/src/export.cpp": {
+        "sha256": "53ce854e51675c8fec83df5090fec23e16d18b8d1a5de248981dbe3504e86793",
+        "mode": 420
+      },
+      "graph/src/presentation.cpp": {
+        "sha256": "87e836cf349169b8ca72c126cc20b94e37fd561174b161f30a070030da07405e",
+        "mode": 420
+      },
+      "graph/src/session.cpp": {
+        "sha256": "4bf9b252ea023b6e7a504d7b1f5343fffe3a9a8cbaae393bcbb798b73194ee01",
+        "mode": 420
+      },
+      "graph/src/typography.cpp": {
+        "sha256": "69429c6ccb7b91672ad501976d346296117e0cd3523d94606a75fa81cb7d29a9",
+        "mode": 420
+      },
+      "graph/src/vector.cpp": {
+        "sha256": "f38e95db2f389b0eb3cc1dde68a151a90a7bf80340deb9e9b866bfeb57998ad3",
+        "mode": 420
+      },
+      "graph/src/wayland.cpp": {
+        "sha256": "77592d4aff93b5297541fbcdcb3ab65bdcc35f3df191547f305f8756a3ffabc2",
+        "mode": 420
+      },
+      "graph/src/windows.cpp": {
+        "sha256": "54df54210a419b5bbdb625c99ffece1221c03cf15ca2cad6e7d798c879d9a72c",
+        "mode": 420
+      },
+      "graph/src/x11.cpp": {
+        "sha256": "7a822c8eb27799f5c936a9fdbabbc16981bee48bc6e70762647da0dbb60353d0",
+        "mode": 420
+      },
+      "workstation/comos_w.py": {
+        "sha256": "9052862e87e72ca27ab8a809ada3763cd4a767ed89f71ffb5c90a4cfa2d0cea2",
+        "mode": 420
+      },
+      "workstation/dev_workspace.py": {
+        "link": "../dependencies/SIS-COMOS/foundation/python/dev_workspace.py"
+      },
+      "workstation/native_bridge.py": {
+        "sha256": "eea2f62bf37ea03c4cb14ae03ea6e5db860af32cbdddc11f30c43428972dedae",
+        "mode": 420
+      },
+      "workstation/pkg_manager.py": {
+        "link": "../dependencies/SIS-COMOS/foundation/python/pkg_manager.py"
+      },
+      "workstation/text_gui.py": {
+        "sha256": "987c3d143e50d9b6b87c870d139868393f00da03a96085c808bf21f5215fcb0d",
+        "mode": 420
+      },
+      "workstation/text_workspace.py": {
+        "sha256": "8ac1593a0834356ee00126b91000d86577e977fc2df8435941fe69b9f5f192cc",
+        "mode": 420
+      }
+    },
+    "kernel": {
+      "board/comos-w-live/linux.fragment": {
+        "sha256": "bd5bd3a8c37398b72f0fd9f0881359ac683a0b6572ef3bfad8ea9eed8d596517",
+        "mode": 420
+      },
+      "board/comos-w-live/patches/linux/linux.hash": {
+        "sha256": "d17306fcee9dfeb19a3fd42eae1ad81e2d0bac85208706ec397f73686eab40da",
+        "mode": 420
+      }
+    },
+    "boot": {
+      "board/comos-w-live/boot-manifest.py": {
+        "sha256": "351c97111b261f2ed502a9a37ca5651e496b10bdb07844f0435bb427359b444b",
+        "mode": 420
+      },
+      "board/comos-w-live/build-ram-initramfs.py": {
+        "sha256": "2f39ea405ade860320ae9740104f9330d3f9b1fc0f5d9fd921ef191e5076dcec",
+        "mode": 420
+      },
+      "board/comos-w-live/busybox-boot.fragment": {
+        "sha256": "770510f82d211c1e2123d8efbf352549a23a461b726975b6bd659f303455c129",
+        "mode": 420
+      },
+      "board/comos-w-live/genimage-efi.cfg.in": {
+        "sha256": "769cbfc640f2049427004f0a429fa488d1e4a15df9a74925d237599dfd6c2d57",
+        "mode": 420
+      },
+      "board/comos-w-live/grub-efi.cfg.in": {
+        "sha256": "df1c051527e4b42967f33b2311ba34b881734ab6929646c1401b771853506a6a",
+        "mode": 420
+      },
+      "board/comos-w-live/post-image-efi.sh": {
+        "sha256": "82a1c06a607766373903ac8e95a7d0f8b43b72444014f74828fd796c570ee52c",
+        "mode": 493
+      },
+      "board/comos-w-live/ram-init.sh": {
+        "sha256": "2a17c5f6abf49e8451f6e2b63c9e3f10fcbc6315ea27a428c45de581c448c7cb",
+        "mode": 420
+      },
+      "board/comos-w/busybox.fragment": {
+        "sha256": "c3d1f9eb39258b73cc42f2a8e6b2f9550f5472107ef4d31ee1951e10c6f8e39c",
+        "mode": 420
+      }
+    },
+    "assembly": {
+      "board/comos-w-graph/post-build.sh": {
+        "sha256": "7cd26db632e0526d00f67b80932f1876317dfda6a19d223c25b4ca1ad93b35fc",
+        "mode": 493
+      },
+      "board/comos-w-graph/post-fakeroot.sh": {
+        "sha256": "b541f7aeebcfd8f712fb34f0c16d524cb424c6371144e6971ba88f49e2550559",
+        "mode": 493
+      },
+      "board/comos-w-live/post-fakeroot.sh": {
+        "sha256": "50070a1f3d08fbf164908351a01c9609e85c85cfed0fe5f94e012cff3f103d49",
+        "mode": 493
+      },
+      "board/comos-w-live/rootfs-overlay/etc/comos/profile.conf": {
+        "sha256": "760f0db31fbfec2a5b26ff8c86c7f8afa88bdd097e2476bd3d8a2b96cd01430a",
+        "mode": 420
+      },
+      "board/comos-w-live/rootfs-overlay/etc/fstab": {
+        "sha256": "f8eddae7672e42ef181f6c717a8755d9b4bb4ca6bbf627f4bd621dc4cfe8286f",
+        "mode": 420
+      },
+      "board/comos-w-live/rootfs-overlay/etc/init.d/S99comos-report": {
+        "sha256": "6f1ad498b419d87612f9376408eab5cf8f3743c36d952bbe29f9315fdb5d068f",
+        "mode": 493
+      },
+      "board/comos-w-live/rootfs-overlay/etc/os-release": {
+        "sha256": "9b9ea9045fed35fba88f53051f1d34b8d41f3041d58a07fd6e00bab814517f13",
+        "mode": 420
+      },
+      "board/comos-w-live/rootfs-overlay/usr/bin/comos-w": {
+        "sha256": "a545aa26e1ff953822c0d1d9445376eb7dd4b886753793443abeceb71a20d526",
+        "mode": 493
+      },
+      "board/comos-w-live/users.txt": {
+        "sha256": "b4cfc9ba3fa08d847987330b1951bda2b823b614e20f6c6da2033ee9e42de411",
+        "mode": 420
+      },
+      "scripts/graph-build-state.py": {
+        "sha256": "5a54d407932eabab942d39501d925f7122e3d160c2e8ec74eb6f4e04a33de7ff",
+        "mode": 420
+      },
+      "scripts/graph-live-build.sh": {
+        "sha256": "cb83ee7070c37c1b4f9a231b82a4281ca3ef44a8bf14f8a05f9457b0f2314699",
+        "mode": 493
+      },
+      "tests/comos/graph-amdgpu-artifact-test.py": {
+        "sha256": "d8ca145442f587aee6a1f400d95fd64219c9a212d1cda611dd5259934e6c7181",
+        "mode": 420
+      },
+      "tests/comos/graph-live-policy.py": {
+        "sha256": "dbb0908b761c8b0f27bc0d4d7f2af8273baa433b385274899692bfc8ab5d2f42",
+        "mode": 420
+      },
+      "tests/comos/live-boot-config-test.py": {
+        "sha256": "b06437b8fdc9e593e73263a5989494c110b3868c6e593cac4992d3141c2197a7",
+        "mode": 420
+      },
+      "tests/comos/live-image-verify.py": {
+        "sha256": "8e5d013bc53ad6fa341b37bf6bc5d4f716c9c28c06ed4662c13e4631aef8679c",
+        "mode": 420
+      }
+    }
+  },
+  "validation": "cache inspection only; no runtime acceptance"
+}

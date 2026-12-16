@@ -10,6 +10,9 @@ umask 077
 mkdir -p /run/comos-w
 chmod 0755 /run/comos-w
 exec >>/run/comos-w/graph-supervisor.log 2>&1
+# Authenticated recovery UID/GID 1001 may read diagnostics, never control the seat.
+chown 0:1001 /run/comos-w/graph-supervisor.log
+chmod 0640 /run/comos-w/graph-supervisor.log
 stage=initialization
 spid=''
 owns_seat=0
@@ -58,6 +61,12 @@ exec 9>/run/comos-w/seat.lock
 if ! flock -n 9; then seat_busy=1; fail 'seat already active'; fi
 owns_seat=1
 stage=drm
+case " $(cat /proc/cmdline) " in
+    *' nomodeset '*) fail 'native graphics requires KMS; remove nomodeset';;
+esac
+# Use Buildroot's eudev coldplug and libkmod modalias loading, not a GPU-specific
+# loader. S10udev has already triggered devices; wait for outstanding probes.
+udevadm settle --timeout=30 || fail 'udev device discovery timed out'
 found=0
 # Wait for the initial device discovery, including modular GPU drivers.
 for i in $(seq 1 15); do
@@ -66,8 +75,28 @@ for i in $(seq 1 15); do
     sleep 1
 done
 [ "$found" = 1 ] || fail 'no DRM card; try recovery console'
+# Keep upstream Weston's KMS validation and boot_vga selection. Card numbers
+# change between boots; record PCI identity, driver and connectors for review.
+for card in /sys/class/drm/card[0-9]*; do
+    [ -e "$card/device" ] || continue
+    name=${card##*/}
+    case "$name" in *-*) continue;; esac
+    driver=$(readlink -f "$card/device/driver" 2>/dev/null || printf unknown)
+    pci=$(readlink -f "$card/device" 2>/dev/null || printf unknown)
+    boot_vga=$(cat "$card/device/boot_vga" 2>/dev/null || printf unknown)
+    event "DRM $name device=$pci driver=$driver boot_vga=$boot_vga"
+    for connector in "$card"/"$name"-*/status; do
+        [ -f "$connector" ] || continue
+        event "connector=$connector status=$(cat "$connector")"
+    done
+done
+client=$(comos_cmdline_get comos.graph_client 2>/dev/null || printf sis-graph)
+case "$client" in sis-graph|reference) :;; *) fail 'invalid graph client';; esac
 stage=seatd
 [ ! -e /run/seatd.sock ] || fail 'unexpected seatd socket'
+: >/run/comos-w/seatd.log
+chown 0:1001 /run/comos-w/seatd.log
+chmod 0640 /run/comos-w/seatd.log
 seatd -g comosw -l info >/run/comos-w/seatd.log 2>&1 9>&- &
 spid=$!
 for i in $(seq 1 10); do
@@ -84,9 +113,12 @@ while [ ! -e /run/comos-w/stopping ]; do
     chown 1000:1000 /run/comos-w/user
     stage=session
     chvt 1 || fail 'cannot activate tty1'
-    event 'starting Weston and SIS-GRAPH as UID 1000'
+    event "starting Weston and $client as UID 1000"
     rc=0
-    su -s /bin/sh -c /usr/bin/comos-w-session comosw 9>&- || rc=$?
+    case "$client" in
+        reference) su -s /bin/sh -c '/usr/bin/comos-w-session reference' comosw 9>&- || rc=$?;;
+        sis-graph) su -s /bin/sh -c /usr/bin/comos-w-session comosw 9>&- || rc=$?;;
+    esac
     event "session exit=$rc"
     /usr/sbin/comos-seat-cleanup || fail 'session drain failed'
     [ ! -e /run/comos-w/stopping ] || exit 0

@@ -1,0 +1,25 @@
+make: Entrando no diretório '/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS/.cache/buildroot-2026.08.1'
+
+mkdir -p /run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph-hardware-exp01/build/buildroot-config/lxdialog
+PKG_CONFIG_PATH="" make CC="/usr/bin/gcc" HOSTCC="/usr/bin/gcc" \
+    obj=/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph-hardware-exp01/build/buildroot-config -C support/kconfig -f Makefile.br conf
+make[1]: Entrando no diretório '/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS/.cache/buildroot-2026.08.1/support/kconfig'
+
+/usr/bin/gcc -D_DEFAULT_SOURCE -D_XOPEN_SOURCE=600 -DCURSES_LOC="<ncurses.h>" -DNCURSES_WIDECHAR=1 -DLOCALE  -I/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph-hardware-exp01/build/buildroot-config -DCONFIG_=\"\"  -MM *.c > /run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph-hardware-exp01/build/buildroot-config/.depend 2>/dev/null || :
+/usr/bin/gcc -D_DEFAULT_SOURCE -D_XOPEN_SOURCE=600 -DCURSES_LOC="<ncurses.h>" -DNCURSES_WIDECHAR=1 -DLOCALE  -I/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph-hardware-exp01/build/buildroot-config -DCONFIG_=\"\"   -c conf.c -o /run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph-hardware-exp01/build/buildroot-config/conf.o
+/usr/bin/gcc -D_DEFAULT_SOURCE -D_XOPEN_SOURCE=600 -DCURSES_LOC="<ncurses.h>" -DNCURSES_WIDECHAR=1 -DLOCALE  -I/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph-hardware-exp01/build/buildroot-config -DCONFIG_=\"\"  -I. -c /run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph-hardware-exp01/build/buildroot-config/zconf.tab.c -o /run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph-hardware-exp01/build/buildroot-config/zconf.tab.o
+In file included from /run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph-hardware-exp01/build/buildroot-config/zconf.tab.c:2485:
+./confdata.c: In function ‘conf_write’:
+./confdata.c:762:35: warning: assignment discards ‘const’ qualifier from pointer target type [-Wdiscarded-qualifiers]
+  762 |                 } else if ((slash = strrchr(name, '/'))) {
+      |                                   ^
+/usr/bin/gcc -D_DEFAULT_SOURCE -D_XOPEN_SOURCE=600 -DCURSES_LOC="<ncurses.h>" -DNCURSES_WIDECHAR=1 -DLOCALE  -I/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph-hardware-exp01/build/buildroot-config -DCONFIG_=\"\"   /run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph-hardware-exp01/build/buildroot-config/conf.o /run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph-hardware-exp01/build/buildroot-config/zconf.tab.o  -o /run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph-hardware-exp01/build/buildroot-config/conf
+rm /run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph-hardware-exp01/build/buildroot-config/zconf.tab.c
+make[1]: Saindo do diretório '/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS/.cache/buildroot-2026.08.1/support/kconfig'
+
+  GEN     /run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph-hardware-exp01/Makefile
+#
+# configuration written to /run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS-W/output/live-uefi-x86_64-comos-w-graph-hardware-exp01/.config
+#
+make: Saindo do diretório '/run/media/jpereiratrindade/labeco10T/dev/cpp/SIS-COMOS/.cache/buildroot-2026.08.1'
+

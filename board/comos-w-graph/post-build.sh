@@ -13,7 +13,7 @@ install -m 0755 "$ROOT/board/comos-w-graph/comos-graph-start" "$TARGET/usr/sbin/
 install -m 0755 "$ROOT/board/comos-w-graph/comos-graph-session" "$TARGET/usr/bin/comos-w-session"
 # The root launcher owns the seatd instance, not an independent init service.
 rm -f "$TARGET/etc/init.d/S70seatd"
-for f in usr/bin/sis-graph-wayland usr/bin/weston usr/bin/python3 usr/bin/comos-pkg usr/bin/comos-status usr/sbin/comos-storage-mount etc/init.d/S35comos-data etc/init.d/S99comos-report; do
+for f in usr/bin/sis-graph-wayland usr/bin/weston usr/bin/weston-simple-shm usr/bin/python3 usr/bin/comos-pkg usr/bin/comos-status usr/sbin/comos-storage-mount etc/init.d/S35comos-data etc/init.d/S99comos-report; do
     test -x "$TARGET/$f"
 done
 [ -x "$TARGET/usr/bin/seatd" ] || [ -x "$TARGET/usr/sbin/seatd" ]
@@ -22,7 +22,8 @@ done
 [ ! -e "$TARGET/usr/bin/comos-w-ui" ]
 # File presence alone did not catch uninstalled shared SIS-GRAPH libraries.
 python3 -B "$BR2_EXTERNAL_ELO_OS_PATH/scripts/check-target-elf.py" --target "$TARGET" \
-    --entry /usr/bin/sis-graph-wayland --entry /usr/bin/weston
+    --entry /usr/bin/sis-graph-wayland --entry /usr/bin/weston \
+    --entry /usr/bin/weston-simple-shm --entry /sbin/udevd
 # tty2 is always available; tty1 is reserved for the graphical seat.
 # Keep foundation's serial login and shutdown actions.
 if ! grep -q '^tty2::respawn:/sbin/getty -L tty2 0 vt100$' "$TARGET/etc/inittab"; then

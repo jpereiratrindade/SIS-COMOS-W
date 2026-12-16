@@ -1,0 +1,18 @@
+{
+  "CONFIG_BLK_DEV_INITRD": "y",
+  "CONFIG_MODULES": "y",
+  "CONFIG_MODULE_COMPRESS": "n",
+  "CONFIG_FW_LOADER": "y",
+  "CONFIG_EXTRA_FIRMWARE": "\"\"",
+  "CONFIG_BLK_DEV_LOOP": "y",
+  "CONFIG_DRM": "y",
+  "CONFIG_DRM_KMS_HELPER": "y",
+  "CONFIG_DRM_RADEON": "m",
+  "CONFIG_DRM_AMDGPU": "m",
+  "CONFIG_DRM_AMD_DC": "y",
+  "CONFIG_DRM_AMD_DC_FP": "y",
+  "CONFIG_DRM_I915": "m",
+  "CONFIG_DRM_XE": "m",
+  "CONFIG_DRM_VIRTIO_GPU": "y",
+  "CONFIG_DRM_BOCHS": "y"
+}

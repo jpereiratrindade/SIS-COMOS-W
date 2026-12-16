@@ -21,7 +21,7 @@ python3 "$ROOT_DIR/tests/comos/live-boot-config-test.py" \
     --build-dir "$BUILD_DIR"
 grep -qx 'BR2_PACKAGE_LINUX_FIRMWARE_AMDGPU=y' "$BR2_CONFIG" || { echo "Missing AMDGPU firmware selection" >&2; exit 1; }
 python3 "$ROOT_DIR/tests/comos/graph-amdgpu-artifact-test.py" \
-    "$BUILD_DIR" "$TARGET_DIR"
+    "$BUILD_DIR" "$TARGET_DIR" --manifest "$BINARIES_DIR/COMOS-W-AMDGPU-MANIFEST.json"
 python3 "$BOARD_DIR/build-ram-initramfs.py" --target "$TARGET_DIR" \
     --rootfs "$BINARIES_DIR/rootfs.ext2" --init "$BOARD_DIR/ram-init.sh" \
     --output "$BINARIES_DIR/comos-w-ram.cpio.gz"
@@ -69,7 +69,7 @@ EOF
 
 (
     cd "$BINARIES_DIR"
-    sha256sum bzImage rootfs.ext4 comos-w-live-data.ext4 comos-w-ram.cpio.gz disk.img LIVE-PARTUUIDS.txt COMOS-W-LIVE-PROFILE.txt > COMOS-W-LIVE-SHA256SUMS
+    sha256sum bzImage rootfs.ext4 comos-w-live-data.ext4 comos-w-ram.cpio.gz disk.img LIVE-PARTUUIDS.txt COMOS-W-LIVE-PROFILE.txt COMOS-W-AMDGPU-MANIFEST.json > COMOS-W-LIVE-SHA256SUMS
 )
 
 # Read the generated disk, not just the staging directory.
