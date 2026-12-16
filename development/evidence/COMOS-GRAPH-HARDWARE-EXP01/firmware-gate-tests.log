@@ -1,0 +1,4 @@
+PASS: actual kernel/module/aliases/dependencies; 575 present firmware files; eight source-bound conditional paths
+PASS: missing mandatory Navi31 display firmware rejects candidate
+PASS: changed upstream source invalidates conditional-firmware review
+No physical GPU acceptance; original kernel/target preserved

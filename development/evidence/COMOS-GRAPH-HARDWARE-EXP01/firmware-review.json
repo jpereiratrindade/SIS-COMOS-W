@@ -1,0 +1,25 @@
+{
+  "kernel_release": "6.18.55",
+  "amdgpu_vermagic": "6.18.55 SMP preempt mod_unload",
+  "reviewed_conditional_gaps": {
+    "amdgpu/aldebaran_cap.bin": "psp_init_cap_microcode: optional SR-IOV VF capability firmware; VF acceptance excluded",
+    "amdgpu/cyan_skillfish_gpu_info.bin": "parse_gpu_info fallback when hardware discovery table is absent; Cyan Skillfish without that table is not accepted",
+    "amdgpu/gc_11_0_0_toc.bin": "gfx_v11_0_init_microcode: required only in RLC_BACKDOOR_AUTO load mode; forced fw_load_type=3 excluded",
+    "amdgpu/gc_11_0_3_mes.bin": "amdgpu_mes_init_microcode: fallback to older MES; primary gc_11_0_3_mes_2.bin required instead",
+    "amdgpu/ip_discovery.bin": "amdgpu_discovery_get_fw_name: file override requires discovery=2; forced discovery=2 excluded",
+    "amdgpu/navi12_cap.bin": "psp_init_cap_microcode: optional SR-IOV VF capability firmware; VF acceptance excluded",
+    "amdgpu/sienna_cichlid_cap.bin": "psp_init_cap_microcode: optional SR-IOV VF capability firmware; VF acceptance excluded",
+    "amdgpu/vega10_cap.bin": "psp_init_cap_microcode: optional SR-IOV VF capability firmware; VF acceptance excluded"
+  },
+  "reviewed_source_sha256": {
+    "amdgpu_psp.c": "726000bae4596fd898dfc8c32170018cc43b65accdead87efbc37e55fbacc872",
+    "amdgpu_device.c": "9b842b28dfeadbecc203265e5a02c78ec83b411ea0dca2a62792b303472bcfdf",
+    "amdgpu_discovery.c": "051ab12354e7ea4ec53dd25ba8d58239718c45d302c812314362c72c4a8f220e",
+    "amdgpu_mes.c": "4d5b14dc2a2bd10287005c519f10cec1ceb9e3175c7278f65c687416d56604a9",
+    "gfx_v11_0.c": "8078f8efbba120785c793bfd45c4d1a71c3a50380c98b9f054f182b722a33dae",
+    "amdgpu_ucode.c": "c28085638023bc9bf40eb21ddd94b06e62e935f87d948810e80cc8c4b2858b46"
+  },
+  "declared_firmware_count": 583,
+  "present_firmware_count": 575,
+  "physical_acceptance": "pending"
+}

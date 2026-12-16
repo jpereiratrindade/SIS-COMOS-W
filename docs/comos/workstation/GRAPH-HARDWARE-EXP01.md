@@ -36,8 +36,10 @@ matching module dependencies, correct firmware set or actual display output.
 - `weston-simple-shm` is provided by Buildroot's official simple-client option.
   `comos.graph_client=reference` selects it through the existing UID-1000 session;
   otherwise the same session launches SIS-GRAPH. Neither grants a shell.
-- Kernel release, module dependency/alias indexes, known PCI aliases and all
-  module-declared AMDGPU firmware must validate before producing the disk image.
+- Kernel release/vermagic, module dependency/alias indexes, known PCI aliases and
+  AMDGPU firmware inventory must validate before producing the disk image. Eight
+  absent conditional/alternative names have an explicit source-bound review;
+  unknown or required missing firmware still rejects the image.
   COMOS-W-AMDGPU-MANIFEST.json records their SHA-256 values and remains explicitly
   a static check. The image checksum list binds this manifest to provenance.
 - Authenticated comosop recovery, locked root/comosw accounts, read-only RAM root
@@ -141,3 +143,30 @@ works; authenticated recovery accessible. An untested item stays pending.
   package/eudev/Config.in and target lib/udev/rules.d/80-drivers.rules.
 
 Measured results are kept in development/evidence/COMOS-GRAPH-HARDWARE-EXP01/.
+
+## MODULE_FIRMWARE review (Linux 6.18.55 / firmware 20260810)
+
+The initial exhaustive metadata check correctly stopped composition, but its
+assumption that every MODULE_FIRMWARE string is mandatory was too broad. Actual
+module metadata contains 583 names; 575 files are present. The eight gaps are
+recorded in firmware-review.json and the image manifest.
+
+- Four *_cap.bin files: psp_init_cap_microcode uses AMDGPU_UCODE_OPTIONAL for
+  SR-IOV virtual functions, explicitly skipping absent capability firmware. This
+  experiment does not accept AMDGPU SR-IOV/VF operation.
+- cyan_skillfish_gpu_info.bin: fallback when the device lacks an IP discovery
+  table. Cyan Skillfish without that table is not accepted by this reference.
+- gc_11_0_0_toc.bin: requested for RLC_BACKDOOR_AUTO; the default uses PSP.
+  Forced amdgpu.fw_load_type=3 is outside the accepted boot configuration.
+- gc_11_0_3_mes.bin: older fallback; the primary gc_11_0_3_mes_2.bin is present
+  and explicitly required by the check.
+- ip_discovery.bin: a file override requested with amdgpu.discovery=2, outside
+  the default hardware-discovery path and accepted boot configuration.
+
+These are exact host-side audit exceptions, not fabricated firmware, kernel
+patches, forced driver parameters or relaxed incremental cache admission. SHA-256
+of the six reviewed kernel source files invalidates the review on source drift.
+Actual-artifact negative checks removed mandatory Navi31 DMCUB firmware from a
+private target copy and changed reviewed source in a private build copy: both
+were rejected. Originals were preserved. Physical firmware initialization and
+monitor output remain separate acceptance requirements.

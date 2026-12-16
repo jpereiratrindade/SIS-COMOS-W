@@ -1,6 +1,6 @@
 {
   "schema": "comos.graph.hardware.experiment.v1",
-  "status": "reference-build-in-progress",
+  "status": "reference-kernel-and-packages-built; image-composition-resume-pending",
   "baseline_commit": "73318af",
   "foundation_commit": "a24c5f8fcc95c7a8b59b93e6e0c855080c2a88a5",
   "branch": "experiment/comos-integration-exp01",
@@ -12,10 +12,11 @@
     "boot": 11,
     "result": "passed"
   },
-  "effective_kernel_gpu_configuration": "verified; kernel compilation in progress",
+  "effective_kernel_gpu_configuration": "verified; kernel and modules compiled",
   "reference_wayland_client_new_image": "pending",
   "sis_graph_new_image": "pending",
   "physical_acceptance": "pending",
   "source_download": "Toolbox proxy rejected firmware download; host fetched exact official Buildroot archive, verified prescribed SHA256, and Buildroot resumed with hash checks enabled",
-  "scope": "Existing Linux/Buildroot DRM-KMS/Weston-Pixman integration; no Debian migration or new subsystem"
+  "scope": "Existing Linux/Buildroot DRM-KMS/Weston-Pixman integration; no Debian migration or new subsystem",
+  "firmware_gate": "575 declared files present; 8 source-reviewed conditional gaps; mandatory-file and stale-review negative tests passed"
 }
