@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "sis/graph/session.hpp"
+#include "sis/graph/command_console.hpp"
 #include "sis/graph/lifecycle.hpp"
 #include "sis/graph/presentation.hpp"
 #include "xdg-shell-client-protocol.h"
@@ -37,7 +38,7 @@ class Host {
     wl_seat* seat{}; wl_pointer* pointer{}; wl_keyboard* keyboard{}; wl_callback* frame{};
     xkb_context* context{}; xkb_keymap* keymap{}; xkb_state* keys{};
     std::array<std::unique_ptr<Buffer>,3> buffers{};
-    Session session; FrameHistory history; Size size{960,528},pending{960,528}; Point pos{};
+    Session session; CommandConsole console; FrameHistory history; Size size{960,528},pending{960,528}; Point pos{};
     bool running{true},configured{},pointer_here{},keyboard_here{},frame_pending{},smoke{},fullscreen{},failed{};
     unsigned submitted{},completed{}; bool force_damage{true};
     bool native_seat{}; int exit_code{};
@@ -111,6 +112,16 @@ class Host {
     static void key(void* p,wl_keyboard*,uint32_t,uint32_t,uint32_t code,uint32_t st){auto& h=self(p);h.guard([&]{if(!h.running||!h.keys||!h.keyboard_here||st!=WL_KEYBOARD_KEY_STATE_PRESSED||code>65527)return;
         auto sym=xkb_state_key_get_one_sym(h.keys,code+8);const auto mod=[&](const char* name){return xkb_state_mod_name_is_active(h.keys,name,XKB_STATE_MODS_EFFECTIVE)>0;};
         if((sym==XKB_KEY_q||sym==XKB_KEY_Q)&&mod(XKB_MOD_NAME_CTRL)){h.running=false;return;}
+        const auto& stack=h.session.desktop().stack;
+        if(h.session.state().overlay==Overlay::none&&!stack.empty()&&stack.back().kind==WindowKind::console){
+            const bool ctrl=mod(XKB_MOD_NAME_CTRL); bool handled=true;
+            if(ctrl&&(sym==XKB_KEY_c||sym==XKB_KEY_C))h.console.interrupt();
+            else if(sym==XKB_KEY_Return||sym==XKB_KEY_KP_Enter)h.console.submit();
+            else if(sym==XKB_KEY_BackSpace)h.console.backspace();
+            else if(!ctrl&&!mod(XKB_MOD_NAME_ALT)&&!mod(XKB_MOD_NAME_LOGO)){char buf[16]{};int n=xkb_state_key_get_utf8(h.keys,code+8,buf,sizeof buf);if(n==1&&buf[0]>=32&&buf[0]<=126)h.console.type(std::string_view(buf,1));else handled=false;}
+            else handled=false;
+            if(handled){h.force_damage=true;return;}
+        }
         switch(sym){case XKB_KEY_F1:h.session.key(SessionKey::menu);break;case XKB_KEY_F2:h.session.key(SessionKey::resources);break;case XKB_KEY_F3:h.session.key(SessionKey::research);break;case XKB_KEY_F4:h.session.key(SessionKey::console);break;case XKB_KEY_F6:h.session.key(SessionKey::cycle);break;case XKB_KEY_Escape:h.session.key(SessionKey::escape);break;case XKB_KEY_Tab:h.session.key(mod(XKB_MOD_NAME_SHIFT)?SessionKey::previous:SessionKey::next);break;case XKB_KEY_ISO_Left_Tab:case XKB_KEY_Up:h.session.key(SessionKey::previous);break;case XKB_KEY_Down:h.session.key(SessionKey::next);break;case XKB_KEY_Return:case XKB_KEY_KP_Enter:h.session.key(SessionKey::activate);break;case XKB_KEY_y:case XKB_KEY_Y:h.session.key(SessionKey::yes);break;case XKB_KEY_n:case XKB_KEY_N:h.session.key(SessionKey::no);break;default:break;}h.handle_request();
     });}
     static constexpr wl_registry_listener registry_listener{global,remove};
@@ -131,7 +142,7 @@ class Host {
     }
     void draw(){if(!configured||frame_pending||(!session.dirty()&&!force_damage))return;
         auto it=std::find_if(buffers.begin(),buffers.end(),[](const auto& b){return !b||!b->busy;});if(it==buffers.end())return;
-        const auto damage=history.submit(rasterize(session.scene()));const auto& img=*history.latest();session.clean();if(!force_damage&&!damage.changed)return;
+        const auto damage=history.submit(rasterize(session.scene(console.view())));const auto& img=*history.latest();session.clean();if(!force_damage&&!damage.changed)return;
         if(!*it||(*it)->size!=size)*it=make_buffer(size);auto& b=**it;auto* pixels=static_cast<uint32_t*>(b.memory);
         // Each available buffer may contain an older frame. Always populate it completely;
         // damage refers to the preceding surface commit, not the buffer's own history.
@@ -145,8 +156,8 @@ public:
     ~Host(){if(frame)wl_callback_destroy(frame);if(pointer)wl_pointer_destroy(pointer);if(keyboard)wl_keyboard_destroy(keyboard);if(seat)wl_seat_destroy(seat);if(top)xdg_toplevel_destroy(top);if(xsurface)xdg_surface_destroy(xsurface);if(surface)wl_surface_destroy(surface);if(cursor_surface)wl_surface_destroy(cursor_surface);cursor_buffer.reset();for(auto& b:buffers)b.reset();if(shell)xdg_wm_base_destroy(shell);if(shm)wl_shm_destroy(shm);if(compositor)wl_compositor_destroy(compositor);if(registry)wl_registry_destroy(registry);if(display)wl_display_disconnect(display);if(keys)xkb_state_unref(keys);if(keymap)xkb_keymap_unref(keymap);if(context)xkb_context_unref(context);}
     int run(){context=xkb_context_new(XKB_CONTEXT_NO_FLAGS);if(!context)throw std::runtime_error("xkb context failed");display=wl_display_connect(nullptr);if(!display)throw std::runtime_error("no Wayland compositor; check WAYLAND_DISPLAY and XDG_RUNTIME_DIR");registry=wl_display_get_registry(display);wl_registry_add_listener(registry,&registry_listener,this);if(wl_display_roundtrip(display)<0||failed||!compositor||!shm||!shell)throw std::runtime_error("Wayland globals unavailable");surface=wl_compositor_create_surface(compositor);xsurface=xdg_wm_base_get_xdg_surface(shell,surface);xdg_surface_add_listener(xsurface,&surface_listener,this);top=xdg_surface_get_toplevel(xsurface);xdg_toplevel_add_listener(top,&top_listener,this);xdg_toplevel_set_title(top,"SIS-GRAPH / Native Wayland");xdg_toplevel_set_app_id(top,"org.sis.comos.graph");xdg_toplevel_set_min_size(top,288,198);xdg_toplevel_set_max_size(top,max_dimension,max_dimension);if(fullscreen)xdg_toplevel_set_fullscreen(top,nullptr);wl_surface_commit(surface);
         const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(15);
-        while(running){if(wl_display_dispatch_pending(display)<0)throw std::runtime_error("Wayland dispatch failed");if(!running)break;draw();
-            while(wl_display_prepare_read(display)!=0){if(wl_display_dispatch_pending(display)<0)throw std::runtime_error("Wayland dispatch failed");}if(!running){wl_display_cancel_read(display);break;}const int flushed=wl_display_flush(display);if(flushed<0&&errno!=EAGAIN){wl_display_cancel_read(display);throw std::runtime_error("Wayland flush failed");}pollfd pfd{wl_display_get_fd(display),static_cast<short>(POLLIN|(flushed<0?POLLOUT:0)),0};const int n=poll(&pfd,1,smoke?100:-1);if(n>0&&(pfd.revents&POLLIN)){if(wl_display_read_events(display)<0)throw std::runtime_error("Wayland read failed");}else wl_display_cancel_read(display);if((n<0&&errno!=EINTR)||(pfd.revents&(POLLERR|POLLHUP|POLLNVAL)))throw std::runtime_error("Wayland connection lost");if(smoke&&std::chrono::steady_clock::now()>deadline)throw std::runtime_error("Wayland smoke timed out waiting for frame");}
+        while(running){if(wl_display_dispatch_pending(display)<0)throw std::runtime_error("Wayland dispatch failed");if(!running)break;if(console.pump())force_damage=true;draw();
+            while(wl_display_prepare_read(display)!=0){if(wl_display_dispatch_pending(display)<0)throw std::runtime_error("Wayland dispatch failed");}if(!running){wl_display_cancel_read(display);break;}const int flushed=wl_display_flush(display);if(flushed<0&&errno!=EAGAIN){wl_display_cancel_read(display);throw std::runtime_error("Wayland flush failed");}pollfd pfd{wl_display_get_fd(display),static_cast<short>(POLLIN|(flushed<0?POLLOUT:0)),0};const int n=poll(&pfd,1,console.busy()?50:smoke?100:-1);if(n>0&&(pfd.revents&POLLIN)){if(wl_display_read_events(display)<0)throw std::runtime_error("Wayland read failed");}else wl_display_cancel_read(display);if((n<0&&errno!=EINTR)||(pfd.revents&(POLLERR|POLLHUP|POLLNVAL)))throw std::runtime_error("Wayland connection lost");if(smoke&&std::chrono::steady_clock::now()>deadline)throw std::runtime_error("Wayland smoke timed out waiting for frame");}
         if(failed)throw std::runtime_error(failure.empty()?"Wayland callback failed":failure);std::cout<<"Wayland frames submitted="<<submitted<<" completed="<<completed<<'\n';return smoke&&completed==0?1:exit_code;
     }
 };

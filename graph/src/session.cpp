@@ -16,5 +16,5 @@ void Session::up(Point p){if(capture_){desktop_up(desktop_,p);capture_=false;dir
 void Session::cancel(){desktop_cancel(desktop_);capture_=false;dispatch(FocusLost{});}
 void Session::report(std::string text){status_=std::move(text);dirty_=true;}
 void Session::restart_workspace(){state_=initial(cells(size_.w,size_.h));desktop_=desktop_initial(size_);capture_=false;request_.reset();report("Workspace restarted (local)");}
-Scene Session::scene() const{return desktop_scene(desktop_,state_,status_);}
+Scene Session::scene(std::string_view console) const{return desktop_scene(desktop_,state_,status_,console);}
 }

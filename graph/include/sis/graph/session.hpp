@@ -13,7 +13,7 @@ public:
     explicit Session(Size size={960,528});
     void resize(Size); void key(SessionKey); void down(Point); void motion(Point); void up(Point); void cancel();
     [[nodiscard]] bool dirty() const noexcept {return dirty_;}
-    [[nodiscard]] Scene scene() const;
+    [[nodiscard]] Scene scene(std::string_view console={}) const;
     void clean() noexcept {dirty_=false;}
     [[nodiscard]] const Desktop& desktop() const noexcept {return desktop_;}
     [[nodiscard]] const State& state() const noexcept {return state_;}

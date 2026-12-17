@@ -33,5 +33,5 @@ void desktop_down(Desktop&,Point);
 void desktop_motion(Desktop&,Point);
 void desktop_up(Desktop&,Point);
 void desktop_cancel(Desktop&);
-[[nodiscard]] Scene desktop_scene(const Desktop&,const State&,std::string_view status={});
+[[nodiscard]] Scene desktop_scene(const Desktop&,const State&,std::string_view status={},std::string_view console={});
 }
