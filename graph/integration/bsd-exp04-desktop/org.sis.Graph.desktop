@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=SIS Graph
+Comment=Recursos e console SIS
+Exec=sis-graph-workspace
+TryExec=sis-graph-workspace
+Terminal=false
+Categories=System;

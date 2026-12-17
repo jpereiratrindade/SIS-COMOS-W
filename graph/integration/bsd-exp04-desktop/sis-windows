@@ -1,0 +1,254 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""SIS-WINDOWS shell: XDG/GIO catalog and Sway window control."""
+import ctypes as C
+import ctypes.util
+import json
+import os
+import select
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+class GList(C.Structure):
+    pass
+GList._fields_ = [('data', C.c_void_p), ('next', C.POINTER(GList)), ('prev', C.POINTER(GList))]
+class GError(C.Structure):
+    _fields_ = [('domain', C.c_uint), ('code', C.c_int), ('message', C.c_char_p)]
+
+class Catalog:
+    def __init__(self):
+        # FreeBSD and Linux use the stable GLib ABI. No Python GUI binding needed.
+        self.gio = C.CDLL(ctypes.util.find_library('gio-2.0') or 'libgio-2.0.so.0')
+        self.glib = C.CDLL(ctypes.util.find_library('glib-2.0') or 'libglib-2.0.so.0')
+        self.obj = C.CDLL(ctypes.util.find_library('gobject-2.0') or 'libgobject-2.0.so.0')
+        def bind(lib, name, result, *args):
+            f = getattr(lib, name); f.restype = result; f.argtypes = args; return f
+        p, s, b = C.c_void_p, C.c_char_p, C.c_int
+        self.all = bind(self.gio, 'g_app_info_get_all', C.POINTER(GList))
+        self.new = bind(self.gio, 'g_desktop_app_info_new', p, s)
+        self.show = bind(self.gio, 'g_app_info_should_show', b, p)
+        self.id = bind(self.gio, 'g_app_info_get_id', s, p)
+        self.name = bind(self.gio, 'g_app_info_get_display_name', s, p)
+        self.launch_app = bind(self.gio, 'g_app_info_launch', b, p, p, p, C.POINTER(C.POINTER(GError)))
+        self.unref = bind(self.obj, 'g_object_unref', None, p)
+        self.free_list = bind(self.glib, 'g_list_free', None, C.POINTER(GList))
+        self.free_error = bind(self.glib, 'g_error_free', None, C.POINTER(GError))
+    @staticmethod
+    def decode(value):
+        return value.decode('utf-8', 'replace') if value else ''
+    def apps(self):
+        result = {}
+        head = self.all(); node = head
+        try:
+            while node:
+                app = node.contents.data
+                try:
+                    ident = self.decode(self.id(app))
+                    if ident.endswith('.desktop') and self.show(app):
+                        name = self.decode(self.name(app))
+                        result[ident] = {'id': ident, 'name': name or ident}
+                finally:
+                    self.unref(app)
+                node = node.contents.next
+        finally:
+            self.free_list(head)
+        return sorted(result.values(), key=lambda x: (x['name'].casefold(), x['id']))
+    def launch(self, ident):
+        # Only a currently visible installed entry can be invoked by the shell.
+        if ident not in {a['id'] for a in self.apps()}:
+            raise RuntimeError('Aplicativo ausente ou oculto: ' + ident)
+        app = self.new(ident.encode('utf-8'))
+        if not app:
+            raise RuntimeError('Aplicativo não encontrado: ' + ident)
+        error = C.POINTER(GError)()
+        try:
+            if not self.show(app):
+                raise RuntimeError('Aplicativo oculto: ' + ident)
+            if not self.launch_app(app, None, None, C.byref(error)):
+                raise RuntimeError(self.decode(error.contents.message) if error else 'Falha ao iniciar')
+        finally:
+            if error:
+                self.free_error(error)
+            self.unref(app)
+
+def require_session():
+    if os.geteuid() == 0:
+        raise RuntimeError('Use uma conta normal, sem root.')
+    if not os.environ.get('SWAYSOCK') or not os.environ.get('WAYLAND_DISPLAY'):
+        raise RuntimeError('Inicie a sessão SIS-WINDOWS primeiro.')
+
+def sway(kind, command=None):
+    argv = ['swaymsg', '-r', '-t', kind]
+    if command is not None:
+        argv.append(command)
+    proc = subprocess.run(argv, check=True, capture_output=True, text=True, timeout=3)
+    return json.loads(proc.stdout)
+
+def windows(tree):
+    found = []
+    def visit(node, workspace=''):
+        if node.get('type') == 'workspace':
+            workspace = node.get('name') or ''
+        ident = node.get('id')
+        if (node.get('type') in ('con', 'floating_con') and type(ident) is int and ident > 0
+                and (node.get('app_id') or node.get('window') is not None)):
+            found.append({'id': ident, 'title': node.get('name') or node.get('app_id') or 'Janela',
+                          'app_id': node.get('app_id'), 'focused': bool(node.get('focused')),
+                          'workspace': workspace})
+        for key in ('nodes', 'floating_nodes'):
+            for child in node.get(key, []):
+                visit(child, workspace)
+    visit(tree)
+    return found
+
+def action(ident, operation):
+    if type(ident) is not int or ident <= 0 or operation not in ('focus', 'kill', 'fullscreen toggle', 'floating toggle'):
+        raise ValueError('Operação inválida')
+    if ident not in {w['id'] for w in windows(sway('get_tree'))}:
+        raise RuntimeError('Janela já não existe')
+    result = sway('command', f'[con_id={ident}] {operation}')
+    if not result or not all(r.get('success') for r in result):
+        raise RuntimeError('Compositor rejeitou operação')
+
+def clean(text):
+    return ' '.join(str(text).split())
+
+def select_item(items, prompt):
+    # Wofi is only the menu renderer; SIS owns the entries and actions.
+    labels = {f'{i+1:03d}  {clean(label)}': value for i, (label, value) in enumerate(items)}
+    if not labels:
+        return None
+    proc = subprocess.run(['wofi', '--dmenu', '--prompt', prompt], input='\n'.join(labels)+'\n',
+                          text=True, stdout=subprocess.PIPE, check=False)
+    if proc.returncode != 0:
+        return None
+    return labels.get(proc.stdout.rstrip('\n'))
+
+def menu():
+    apps = Catalog().apps()
+    ident = select_item([(f"{a['name']}  ({a['id']})", a['id']) for a in apps], 'SIS · Aplicativos')
+    if ident:
+        Catalog().launch(ident)
+
+def window_menu(ident):
+    choice = select_item([('Trazer para frente', 'focus'), ('Alternar tela cheia', 'fullscreen toggle'),
+                          ('Alternar janela livre', 'floating toggle'), ('Fechar janela', 'kill')], 'SIS · Janela')
+    if choice == 'kill' and select_item([('Confirmar fechamento', True), ('Cancelar', False)], 'SIS · Fechar?') is not True:
+        return
+    if choice:
+        action(ident, choice)
+
+def block(text, name, instance='', **extra):
+    return {'full_text': text, 'name': name, 'instance': instance, 'markup': 'none', **extra}
+
+def blocks(ws):
+    result = [block(' SIS · Aplicativos ', 'apps', color='#83d8be')]
+    # Keep the bar bounded. All windows are available from the separate selector.
+    visible = sorted(ws, key=lambda w: (not w['focused'], w['id']))[:6]
+    for w in visible:
+        title = clean(w['title'])
+        result.append(block(' '+title[:32]+('…' if len(title)>32 else '')+' ', 'window', str(w['id']),
+                            color='#83d8be' if w['focused'] else '#e0e7e4'))
+    result.append(block(f' Janelas ({len(ws)}) ', 'windows'))
+    return result
+
+def cycle():
+    ws = windows(sway('get_tree'))
+    if not ws:
+        return
+    focused = next((i for i,w in enumerate(ws) if w['focused']), -1)
+    action(ws[(focused+1)%len(ws)]['id'], 'focus')
+
+def choose_window():
+    ws = windows(sway('get_tree'))
+    ident = select_item([(w['title'], w['id']) for w in ws], 'SIS · Janelas')
+    if ident is not None:
+        action(ident, 'focus')
+
+def click_command(event, known):
+    if event.get('button') == 1 and event.get('name') == 'apps':
+        return ['menu']
+    if event.get('button') == 1 and event.get('name') == 'windows':
+        return ['windows-menu']
+    if event.get('name') == 'window' and event.get('instance') in known:
+        ident = event['instance']
+        if event.get('button') == 1:
+            return ['focus', ident]
+        if event.get('button') == 3:
+            return ['window-menu', ident]
+    return None
+
+def bar():
+    print(json.dumps({'version': 1, 'click_events': True}), flush=True)
+    print('[', flush=True)
+    first = True; pending = b''; known = set(); children = {}; previous = None; next_refresh = 0
+    while True:
+        for key, proc in list(children.items()):
+            if proc.poll() is not None:
+                del children[key]
+        now = time.monotonic()
+        if now >= next_refresh:
+            try:
+                ws = windows(sway('get_tree')); data = blocks(ws)
+                known = {str(w['id']) for w in ws}
+            except (OSError, ValueError, subprocess.SubprocessError):
+                data = [block('SIS · compositor indisponível', 'offline')]; known = set()
+            if data != previous:
+                print(('' if first else ',')+json.dumps(data, ensure_ascii=False), flush=True)
+                first = False; previous = data
+            next_refresh = time.monotonic() + 1
+        ready, _, _ = select.select([0], [], [], max(0, next_refresh-time.monotonic()))
+        if not ready:
+            continue
+        chunk = os.read(0, 65536)
+        if not chunk:
+            return
+        pending += chunk
+        if len(pending) > 262144:
+            pending = b''; continue
+        while b'\n' in pending:
+            line, pending = pending.split(b'\n', 1)
+            line = line.strip().lstrip(b',').strip()
+            if not line.startswith(b'{'):
+                continue
+            try:
+                event = json.loads(line)
+                cmd = click_command(event, known) if isinstance(event, dict) else None
+                if cmd:
+                    # Do not open overlapping menus or block the status process.
+                    key = 'menu' if cmd[0] in ('menu', 'windows-menu', 'window-menu') else 'focus'
+                    if key not in children:
+                        children[key] = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), *cmd],
+                            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
+            except (ValueError, OSError):
+                continue
+
+def main(argv):
+    if argv == ['apps']:
+        print(json.dumps(Catalog().apps(), ensure_ascii=False, indent=2)); return
+    if argv == ['packages']:
+        subprocess.run(['pkg', 'query', '-a', '%n\t%v'], check=True); return
+    require_session()
+    if argv == ['menu']: menu()
+    elif argv == ['windows-menu']: choose_window()
+    elif argv == ['cycle']: cycle()
+    elif argv == ['bar']: bar()
+    elif argv == ['windows']: print(json.dumps(windows(sway('get_tree')), ensure_ascii=False, indent=2))
+    elif len(argv)==2 and argv[0]=='launch': Catalog().launch(argv[1])
+    elif len(argv)==2 and argv[0]=='focus': action(int(argv[1]), 'focus')
+    elif len(argv)==2 and argv[0]=='window-menu': window_menu(int(argv[1]))
+    else: raise ValueError('sis-windows apps|packages|menu|windows|windows-menu|cycle|bar|launch ID|focus ID|window-menu ID')
+
+if __name__ == '__main__':
+    try:
+        main(sys.argv[1:])
+    except (RuntimeError, ValueError, OSError, subprocess.SubprocessError) as exc:
+        print('sis-windows: '+str(exc), file=sys.stderr)
+        if sys.argv[1:2] in (['menu'], ['window-menu'], ['launch']) and os.environ.get('WAYLAND_DISPLAY') and os.geteuid() != 0:
+            try:
+                subprocess.Popen(['swaynag', '-t', 'warning', '-m', clean(str(exc))[:300]], stdin=subprocess.DEVNULL)
+            except OSError:
+                pass
+        sys.exit(1)

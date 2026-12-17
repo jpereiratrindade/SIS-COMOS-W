@@ -1,0 +1,46 @@
+#!/bin/sh
+set -eu
+fail() { printf '%s\n' "$*" >&2; exit 1; }
+[ "$(uname -s)" = FreeBSD ] || fail 'Execute no FreeBSD.'
+[ "$(id -u)" -ne 0 ] || fail 'Use uma conta normal.'
+export PATH="$HOME/.local/bin:/usr/local/bin:$PATH"
+export XDG_CURRENT_DESKTOP=SIS:sway
+export XDG_SESSION_DESKTOP=SIS
+export XDG_SESSION_TYPE=wayland
+export XDG_DATA_DIRS="${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+export MOZ_ENABLE_WAYLAND=1
+export SIS_GRAPH_WORKSPACE="$HOME/.local/libexec/sis-windows-exp04/sis-graph-wayland"
+if [ -z "${SIS_GRAPH_FONT:-}" ]; then
+    SIS_GRAPH_FONT=$(fc-match -f '%{file}' 'DejaVu Sans')
+    export SIS_GRAPH_FONT
+fi
+[ -r "$SIS_GRAPH_FONT" ] || fail 'Fonte SIS não encontrada.'
+[ -x "$SIS_GRAPH_WORKSPACE" ] || fail 'Execute install.sh primeiro.'
+conf="$HOME/.config/sis-windows-exp04/sway.conf"
+[ -r "$conf" ] || fail 'Configuração ausente.'
+case "$#:${1:-}" in
+    0:)
+        [ -z "${WAYLAND_DISPLAY:-}${DISPLAY:-}${SWAYSOCK:-}" ] || fail 'Saia da sessão gráfica anterior.'
+        # Preserve the previously validated FreeBSD VM transport.
+        exec startx "$HOME/.local/bin/sis-windows-session" --nested-session -- :0
+        ;;
+    1:--nested-session)
+        [ -n "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}${SWAYSOCK:-}" ] || fail 'Esperado Xorg sem sessão Wayland.'
+        export WLR_BACKENDS=x11 WLR_RENDERER=pixman
+        ;;
+    1:--native)
+        [ -z "${WAYLAND_DISPLAY:-}${DISPLAY:-}${SWAYSOCK:-}" ] || fail 'Execute a partir do console.'
+        # Native DRM/seat remains an explicit, separately validated experiment.
+        unset WLR_BACKENDS WLR_RENDERER
+        ;;
+    *) fail 'Uso: sis-windows-session [--native]' ;;
+esac
+umask 077
+runtime=$(mktemp -d /tmp/sis-windows.XXXXXX)
+trap 'rm -rf "$runtime"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' HUP TERM
+export XDG_RUNTIME_DIR="$runtime"
+# Dedicated D-Bus session, just like the previous integration.
+mkdir -p "$HOME/sis-reports"
+dbus-run-session -- sway -c "$conf" > "$HOME/sis-reports/bsd-exp04-desktop.log" 2>&1

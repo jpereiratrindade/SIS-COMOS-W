@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+: "${SIS_GRAPH_WORKSPACE:?Inicie a sessão SIS-WINDOWS}"
+exec "$SIS_GRAPH_WORKSPACE" --desktop
